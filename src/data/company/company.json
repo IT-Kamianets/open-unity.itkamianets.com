@@ -1,0 +1,32 @@
+{
+	"_id": "openunity",
+	"name": "OpenUnity",
+	"title": "OpenUnity — open AI workspace for your projects",
+	"description": "OpenUnity is an open workspace where you organize your projects and build them together with an AI coding agent in a Claude Code-style chat.",
+	"image": "/og-image.png",
+	"logo": "/logo.svg",
+	"siteUrl": "https://open-unity.itkamianets.com",
+	"locale": "en_US",
+	"pageSeo": {
+		"/features": {
+			"title": "Features",
+			"description": "A Claude Code-style agent chat, projects in one place, plan and edit modes, teamwork and two languages. See everything OpenUnity can do."
+		},
+		"/how-it-works": {
+			"title": "How it works",
+			"description": "Create an account, add a project and ask the agent. See how OpenUnity takes you from an idea to reviewed code in four steps."
+		},
+		"/open-source": {
+			"title": "Open source",
+			"description": "OpenUnity is built in the open. Read the code, run it yourself and help shape the roadmap on GitHub."
+		}
+	},
+	"structuredData": {
+		"type": "SoftwareApplication",
+		"sameAs": ["https://github.com/IT-Kamianets/open-unity.itkamianets.com"],
+		"custom": {
+			"applicationCategory": "DeveloperApplication",
+			"operatingSystem": "Web"
+		}
+	}
+}

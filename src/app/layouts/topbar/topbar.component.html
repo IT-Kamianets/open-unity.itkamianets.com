@@ -1,0 +1,52 @@
+<header
+	class="relative z-50 border-b border-[var(--c-border)] bg-[var(--c-bg-secondary)]/95 backdrop-blur supports-[backdrop-filter]:bg-[var(--c-bg-secondary)]/80"
+>
+	<div
+		class="mx-auto flex min-h-16 w-full max-w-[var(--container)] items-center justify-between gap-3 overflow-visible px-4 py-3 sm:px-6"
+	>
+		<a
+			aria-label="Go to home page"
+			class="inline-flex min-h-11 min-w-11 items-center gap-3"
+			routerLink="/welcome"
+		>
+			<img class="h-9 w-9" alt="" src="logo.svg" width="36" height="36" />
+			<span class="text-lg font-semibold tracking-tight text-[var(--c-text-strong)]">
+				{{ company.name }}
+			</span>
+		</a>
+
+		<div class="flex items-center gap-2">
+			<a
+				class="theme-interactive theme-focus hidden min-h-11 items-center whitespace-nowrap rounded-full bg-[var(--c-primary)] px-5 text-sm font-semibold text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)] lg:inline-flex"
+				[routerLink]="signedIn() ? '/app' : '/auth'"
+			>
+				{{ (signedIn() ? 'Open app' : 'Sign in') | t }}
+			</a>
+
+			<app-language-switch />
+
+			<button
+				class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--c-border)] bg-[var(--c-bg-primary)] text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]"
+				[attr.aria-label]="toggleLabel()"
+				(click)="toggleMode()"
+				type="button"
+			>
+				<!-- Both icons are rendered; the stylesheet shows the one for <html data-mode>, which the inline
+				     script in index.html sets before first paint, so the prerendered icon is never wrong. -->
+				<span
+					class="topbar-mode-icon topbar-mode-icon--light material-symbols-outlined text-[22px]"
+					aria-hidden="true"
+				>
+					dark_mode
+				</span>
+				<span
+					class="topbar-mode-icon topbar-mode-icon--dark material-symbols-outlined text-[22px]"
+					aria-hidden="true"
+				>
+					light_mode
+				</span>
+			</button>
+		</div>
+	</div>
+
+</header>

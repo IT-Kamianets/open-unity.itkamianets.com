@@ -1,0 +1,172 @@
+<div class="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+	<aside
+		class="relative hidden flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_50%_35%,#2a2150_0%,#14122b_55%,#0c0b1c_100%)] p-12 text-white lg:flex"
+	>
+		<!-- Animated 3D furniture room: the pieces drop in and an agent flies around while you sign in. -->
+		<app-room-scene />
+
+		<!-- Only a label: nobody leaves the sign-in screen through the logo before signing in. -->
+		<div class="relative inline-flex select-none items-center gap-3">
+			<img class="h-10 w-10" src="logo.svg" alt="" width="40" height="40" />
+			<span class="text-xl font-semibold tracking-tight text-white">{{ company.name }}</span>
+		</div>
+		<div class="relative">
+			<p
+				class="max-w-md text-3xl font-semibold leading-tight tracking-[-0.03em] text-white [text-shadow:0_2px_14px_rgba(10,8,25,0.85)]"
+			>
+				{{ 'Your projects and your AI agent, in one open workspace.' | t }}
+			</p>
+			<p class="mt-4 max-w-md text-sm leading-7 text-white/80 [text-shadow:0_1px_10px_rgba(10,8,25,0.9)]">
+				{{ 'Sign in to continue where you stopped, or create an account to start your first project.' | t }}
+			</p>
+			<p class="mt-8 text-xs text-white/50">&copy; {{ company.name }}</p>
+		</div>
+	</aside>
+
+	<main class="relative flex items-center justify-center px-4 py-10 sm:px-8">
+		<div class="absolute right-4 top-4 sm:right-8"><app-language-switch /></div>
+		<div class="w-full max-w-sm">
+			<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]">
+				{{ (mode() === 'signup' ? 'Create your account' : 'Welcome back') | t }}
+			</h1>
+			<p class="mt-2 text-sm text-[var(--c-text)]">
+				{{ (mode() === 'signup' ? 'Start building with the agent in under a minute.' : 'Sign in to open your projects.') | t }}
+			</p>
+
+			<div
+				class="mt-6 grid grid-cols-2 gap-1 rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-1"
+				role="tablist"
+				[attr.aria-label]="'Sign in or create account' | t"
+			>
+				<button
+					class="theme-interactive theme-focus min-h-10 rounded-full text-sm font-medium"
+					[class]="
+						mode() === 'signin'
+							? 'bg-[var(--c-primary)] text-[var(--c-on-primary)]'
+							: 'text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]'
+					"
+					role="tab"
+					[attr.aria-selected]="mode() === 'signin'"
+					(click)="setMode('signin')"
+					type="button"
+				>
+					{{ 'Sign in' | t }}
+				</button>
+				<button
+					class="theme-interactive theme-focus min-h-10 rounded-full text-sm font-medium"
+					[class]="
+						mode() === 'signup'
+							? 'bg-[var(--c-primary)] text-[var(--c-on-primary)]'
+							: 'text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]'
+					"
+					role="tab"
+					[attr.aria-selected]="mode() === 'signup'"
+					(click)="setMode('signup')"
+					type="button"
+				>
+					{{ 'Sign up' | t }}
+				</button>
+			</div>
+
+			<form class="mt-6 space-y-4" (submit)="submit($event)" novalidate>
+				@if (mode() === 'signup') {
+					<div>
+						<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="auth-name"
+							>{{ 'Name' | t }}</label
+						>
+						<input
+							id="auth-name"
+							class="theme-focus min-h-12 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-4 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+							autocomplete="name"
+							[placeholder]="'Ada Lovelace' | t"
+							[value]="name()"
+							(input)="name.set($any($event.target).value)"
+						/>
+					</div>
+				}
+				<div>
+					<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="auth-email"
+						>{{ 'Email' | t }}</label
+					>
+					<input
+						id="auth-email"
+						class="theme-focus min-h-12 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-4 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+						type="email"
+						autocomplete="email"
+						[placeholder]="'you@example.com' | t"
+						[value]="email()"
+						(input)="email.set($any($event.target).value)"
+					/>
+				</div>
+				<div>
+					<label
+						class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]"
+						for="auth-password"
+						>{{ 'Password' | t }}</label
+					>
+					<div class="relative">
+						<input
+							id="auth-password"
+							class="theme-focus min-h-12 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-secondary)] py-0 pl-4 pr-12 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+							[type]="showPassword() ? 'text' : 'password'"
+							[attr.autocomplete]="mode() === 'signup' ? 'new-password' : 'current-password'"
+							[placeholder]="'At least 6 characters' | t"
+							[value]="password()"
+							(input)="password.set($any($event.target).value)"
+						/>
+						<button
+							class="theme-focus absolute right-1 top-1 inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]"
+							[attr.aria-label]="(showPassword() ? 'Hide password' : 'Show password') | t"
+							(click)="showPassword.set(!showPassword())"
+							type="button"
+						>
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{
+								showPassword() ? 'visibility_off' : 'visibility'
+							}}</span>
+						</button>
+					</div>
+				</div>
+
+				@if (mode() === 'signup') {
+					<div>
+						<label
+							class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]"
+							for="auth-confirm"
+							>{{ 'Confirm password' | t }}</label
+						>
+						<input
+							id="auth-confirm"
+							class="theme-focus min-h-12 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-4 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+							[type]="showPassword() ? 'text' : 'password'"
+							autocomplete="new-password"
+							[placeholder]="'Repeat the password' | t"
+							[value]="confirm()"
+							(input)="confirm.set($any($event.target).value)"
+						/>
+					</div>
+				}
+
+				@if (error()) {
+					<p
+						class="rounded-lg border border-[var(--c-secondary)]/40 bg-[var(--c-secondary)]/10 px-3 py-2 text-sm text-[var(--c-secondary)]"
+						role="alert"
+					>
+						{{ error() | t }}
+					</p>
+				}
+
+				<button
+					class="theme-interactive theme-focus inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-btn)] bg-[var(--c-primary)] px-6 text-sm font-semibold text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)] disabled:opacity-60"
+					[disabled]="busy()"
+					type="submit"
+				>
+					{{ (busy() ? 'Please wait…' : mode() === 'signup' ? 'Create account' : 'Sign in') | t }}
+				</button>
+			</form>
+
+			<p class="mt-6 text-xs leading-6 text-[var(--c-text-muted)]">
+				{{ 'Demo mode: accounts are stored in this browser only until the backend is connected.' | t }}
+			</p>
+		</div>
+	</main>
+</div>

@@ -1,0 +1,262 @@
+<div class="mx-auto w-full max-w-3xl px-4 py-8 sm:px-8 sm:py-10">
+	<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]">{{ 'Settings' | t }}</h1>
+	<p class="mt-1 text-sm text-[var(--c-text)]">{{ 'Manage your profile, look and account.' | t }}</p>
+
+	<div
+		class="mt-6 flex gap-1 overflow-x-auto rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-1"
+		role="tablist"
+		[attr.aria-label]="'Settings sections' | t"
+	>
+		@for (item of tabs; track item.id) {
+			<button
+				class="theme-interactive theme-focus inline-flex min-h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium"
+				[class]="
+					tab() === item.id
+						? 'bg-[var(--c-primary)] text-[var(--c-on-primary)]'
+						: 'text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]'
+				"
+				role="tab"
+				[attr.aria-selected]="tab() === item.id"
+				(click)="tab.set(item.id)"
+				type="button"
+			>
+				<span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ item.icon }}</span>
+				{{ item.label | t }}
+			</button>
+		}
+	</div>
+
+	<section
+		class="mt-6 rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-5 sm:p-6"
+		role="tabpanel"
+	>
+		@switch (tab()) {
+			@case ('profile') {
+				<div class="mb-6 flex items-center gap-4">
+					<span
+						class="inline-flex h-16 w-16 items-center justify-center rounded-full bg-[var(--c-primary)] text-xl font-semibold text-[var(--c-on-primary)]"
+						aria-hidden="true"
+						>{{ auth.initials() }}</span
+					>
+					<div class="min-w-0">
+						<p class="truncate text-lg font-semibold text-[var(--c-text-strong)]">{{ auth.user()?.name }}</p>
+						<p class="truncate text-sm text-[var(--c-text-muted)]">{{ auth.user()?.email }}</p>
+					</div>
+				</div>
+				<form class="space-y-4" (submit)="saveProfile($event)">
+					<div>
+						<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="set-name"
+							>{{ 'Name' | t }}</label
+						>
+						<input
+							id="set-name"
+							class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 text-sm text-[var(--c-text-strong)]"
+							[value]="name()"
+							(input)="name.set($any($event.target).value)"
+						/>
+					</div>
+					<div>
+						<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="set-email"
+							>{{ 'Email' | t }}</label
+						>
+						<input
+							id="set-email"
+							class="min-h-11 w-full cursor-not-allowed rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-tertiary)] px-4 text-sm text-[var(--c-text-muted)]"
+							[value]="auth.user()?.email"
+							disabled
+						/>
+					</div>
+					<div>
+						<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="set-role"
+							>{{ 'Role' | t }}</label
+						>
+						<input
+							id="set-role"
+							class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+							[placeholder]="'Full-stack developer' | t"
+							[value]="role()"
+							(input)="role.set($any($event.target).value)"
+						/>
+					</div>
+					<div>
+						<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="set-bio"
+							>{{ 'About you' | t }}</label
+						>
+						<textarea
+							id="set-bio"
+							class="theme-focus min-h-24 w-full resize-y rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 py-3 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+							[placeholder]="'A few words about you and what you build' | t"
+							[value]="bio()"
+							(input)="bio.set($any($event.target).value)"
+						></textarea>
+					</div>
+					<div class="flex items-center gap-3">
+						<button
+							class="theme-interactive theme-focus min-h-11 rounded-[var(--radius-btn)] bg-[var(--c-primary)] px-6 text-sm font-semibold text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)]"
+							type="submit"
+						>
+							{{ 'Save changes' | t }}
+						</button>
+						@if (saved()) {
+							<span class="text-sm text-[var(--c-success)]" role="status">{{ 'Saved' | t }}</span>
+						}
+					</div>
+				</form>
+			}
+			@case ('appearance') {
+				<h2 class="text-base font-semibold text-[var(--c-text-strong)]">{{ 'Theme' | t }}</h2>
+				<p class="mt-1 text-sm text-[var(--c-text)]">{{ 'Choose how OpenUnity looks on this device.' | t }}</p>
+				<div class="mt-4 grid gap-3 sm:grid-cols-2">
+					@for (option of ['light', 'dark']; track option) {
+						<button
+							class="theme-interactive theme-focus flex min-h-16 items-center gap-3 rounded-xl border px-4 text-left text-sm font-medium text-[var(--c-text-strong)]"
+							[class]="
+								mode() === option
+									? 'border-[var(--c-primary)] bg-[var(--c-bg-tertiary)]'
+									: 'border-[var(--c-border)] hover:bg-[var(--c-bg-tertiary)]'
+							"
+							[attr.aria-pressed]="mode() === option"
+							(click)="setMode(option === 'light' ? 'light' : 'dark')"
+							type="button"
+						>
+							<span class="material-symbols-outlined text-[24px] text-[var(--c-primary)]" aria-hidden="true">{{
+								option === 'light' ? 'light_mode' : 'dark_mode'
+							}}</span>
+							{{ (option === 'light' ? 'Light' : 'Dark') | t }}
+						</button>
+					}
+				</div>
+				<h2 class="mt-8 text-base font-semibold text-[var(--c-text-strong)]">{{ 'Language' | t }}</h2>
+				<p class="mt-1 text-sm text-[var(--c-text)]">{{ 'Choose the interface language.' | t }}</p>
+				<div class="mt-4"><app-language-switch /></div>
+			}
+			@case ('account') {
+				<dl class="grid gap-4 text-sm sm:grid-cols-2">
+					<div>
+						<dt class="text-[var(--c-text-muted)]">{{ 'Email' | t }}</dt>
+						<dd class="mt-1 font-medium text-[var(--c-text-strong)]">{{ auth.user()?.email }}</dd>
+					</div>
+					<div>
+						<dt class="text-[var(--c-text-muted)]">{{ 'Member since' | t }}</dt>
+						<dd class="mt-1 font-medium text-[var(--c-text-strong)]">{{ joined() }}</dd>
+					</div>
+				</dl>
+
+				<div class="mt-6 flex flex-wrap gap-3 border-t border-[var(--c-border)] pt-6">
+					<button
+						class="theme-interactive theme-focus inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-btn)] border border-[var(--c-border)] px-5 text-sm font-semibold text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]"
+						(click)="signOut()"
+						type="button"
+					>
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+						{{ 'Sign out' | t }}
+					</button>
+				</div>
+
+				<div class="mt-8 rounded-xl border border-[var(--c-secondary)]/40 p-4">
+					<h2 class="text-base font-semibold text-[var(--c-secondary)]">{{ 'Delete account' | t }}</h2>
+					<p class="mt-1 text-sm text-[var(--c-text)]">
+						{{ 'Removes your profile, all projects and their conversations from this browser. This cannot be undone.' | t }}
+					</p>
+					@switch (deleteStep()) {
+						@case ('idle') {
+							<button
+								class="theme-interactive theme-focus mt-4 min-h-11 rounded-[var(--radius-btn)] border border-[var(--c-secondary)] px-5 text-sm font-semibold text-[var(--c-secondary)] hover:bg-[var(--c-secondary)] hover:text-white"
+								(click)="startDelete()"
+								type="button"
+							>
+								{{ 'Delete account' | t }}
+							</button>
+						}
+						@case ('confirm') {
+							<p class="mt-4 text-sm font-semibold text-[var(--c-text-strong)]">{{ 'Are you sure?' | t }}</p>
+							<p class="mt-1 text-sm text-[var(--c-text)]">
+								{{ 'We will send a 6-digit confirmation code to your email before the account is deleted.' | t }}
+							</p>
+							<div class="mt-4 flex flex-wrap gap-2">
+								<button
+									class="theme-focus min-h-11 rounded-[var(--radius-btn)] bg-[var(--c-secondary)] px-5 text-sm font-semibold text-white hover:bg-[var(--c-secondary-hover)] disabled:opacity-60"
+									[disabled]="deleteBusy()"
+									(click)="sendCode()"
+									type="button"
+								>
+									{{ (deleteBusy() ? 'Sending…' : 'Send code') | t }}
+								</button>
+								<button
+									class="theme-focus min-h-11 rounded-[var(--radius-btn)] px-5 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+									(click)="cancelDelete()"
+									type="button"
+								>
+									{{ 'Cancel' | t }}
+								</button>
+							</div>
+						}
+						@case ('code') {
+							<form class="mt-4 space-y-3" (submit)="deleteAccount($event)" novalidate>
+								<p class="text-sm text-[var(--c-text)]">
+									{{ 'Enter the 6-digit code sent to' | t }}
+									<strong class="font-semibold text-[var(--c-text-strong)]">{{ auth.user()?.email }}</strong>
+								</p>
+								<p
+									class="rounded-lg border border-dashed border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 py-2 text-xs text-[var(--c-text-muted)]"
+								>
+									{{ 'Demo mode: no email is sent. Your code is shown here instead:' | t }}
+									<span class="ml-1 font-mono text-sm font-semibold tracking-widest text-[var(--c-text-strong)]">{{
+										demoCode()
+									}}</span>
+								</p>
+								<div>
+									<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="delete-code">{{
+										'Confirmation code' | t
+									}}</label>
+									<input
+										id="delete-code"
+										class="theme-focus min-h-12 w-full max-w-xs rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 font-mono text-lg tracking-[0.4em] text-[var(--c-text-strong)]"
+										inputmode="numeric"
+										autocomplete="one-time-code"
+										maxlength="6"
+										placeholder="000000"
+										[value]="deleteCode()"
+										(input)="deleteCode.set($any($event.target).value)"
+									/>
+								</div>
+								@if (deleteError()) {
+									<p
+										class="rounded-lg border border-[var(--c-secondary)]/40 bg-[var(--c-secondary)]/10 px-3 py-2 text-sm text-[var(--c-secondary)]"
+										role="alert"
+									>
+										{{ deleteError() | t }}
+									</p>
+								}
+								<div class="flex flex-wrap gap-2">
+									<button
+										class="theme-focus min-h-11 rounded-[var(--radius-btn)] bg-[var(--c-secondary)] px-5 text-sm font-semibold text-white hover:bg-[var(--c-secondary-hover)] disabled:opacity-50"
+										[disabled]="deleteCode().trim().length !== 6"
+										type="submit"
+									>
+										{{ 'Delete account permanently' | t }}
+									</button>
+									<button
+										class="theme-focus min-h-11 rounded-[var(--radius-btn)] border border-[var(--c-border)] px-5 text-sm font-medium text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)] disabled:opacity-60"
+										[disabled]="deleteBusy()"
+										(click)="sendCode()"
+										type="button"
+									>
+										{{ 'Resend code' | t }}
+									</button>
+									<button
+										class="theme-focus min-h-11 rounded-[var(--radius-btn)] px-5 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+										(click)="cancelDelete()"
+										type="button"
+									>
+										{{ 'Cancel' | t }}
+									</button>
+								</div>
+							</form>
+						}
+					}
+				</div>
+			}
+		}
+	</section>
+</div>

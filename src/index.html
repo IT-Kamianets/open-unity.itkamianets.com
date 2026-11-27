@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" data-startup-language="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>OpenUnity — open AI workspace for your projects</title>
+		<base href="/" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<script>
+			try {
+				const storedMode = localStorage.getItem('theme.mode');
+				const preferredMode = storedMode === 'dark' || storedMode === 'light' ? storedMode : 'dark';
+				localStorage.setItem('theme.mode', preferredMode);
+				document.documentElement.setAttribute('data-mode', preferredMode);
+			} catch {}
+		</script>
+
+		<meta
+			name="description"
+			content="OpenUnity is an open workspace where you organize your projects and build them together with an AI coding agent in a Claude Code-style chat."
+		/>
+		<meta name="author" content="OpenUnity team" />
+		<meta name="robots" content="index, follow" />
+		<!-- Light --c-bg-primary (the page background); the app updates it to the active mode. -->
+		<meta name="theme-color" content="#14141c" />
+
+		<meta itemprop="name" content="OpenUnity" />
+		<meta
+			itemprop="description"
+			content="OpenUnity is an open workspace where you organize your projects and build them together with an AI coding agent in a Claude Code-style chat."
+		/>
+		<meta itemprop="image" content="https://open-unity.itkamianets.com/og-image.png" />
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="OpenUnity" />
+		<meta property="og:locale" content="en_US" />
+		<meta property="og:url" content="https://open-unity.itkamianets.com/" />
+		<meta property="og:title" content="OpenUnity — open AI workspace for your projects" />
+		<meta
+			property="og:description"
+			content="OpenUnity is an open workspace where you organize your projects and build them together with an AI coding agent in a Claude Code-style chat."
+		/>
+		<meta property="og:image" content="https://open-unity.itkamianets.com/og-image.png" />
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content="OpenUnity — open AI workspace for your projects" />
+		<meta
+			name="twitter:description"
+			content="OpenUnity is an open workspace where you organize your projects and build them together with an AI coding agent in a Claude Code-style chat."
+		/>
+		<meta name="twitter:image" content="https://open-unity.itkamianets.com/og-image.png" />
+		<meta name="twitter:image:src" content="https://open-unity.itkamianets.com/og-image.png" />
+
+		<link rel="canonical" href="https://open-unity.itkamianets.com/" />
+		<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined"
+			rel="stylesheet"
+		/>
+		<!-- Startup screen (ngx-ui provideStartup): decide before first paint whether to cover the page. -->
+		<script>
+			(function () {
+				var root = document.documentElement;
+				var show = root.getAttribute('data-startup') === 'always';
+				if (!show) {
+					try {
+						// ngx-translate saves the language through the ngx-core store, which prefixes keys
+						// with 'waStore' by default (provideNgxCore({ store: { prefix } })).
+						var language = localStorage.getItem('waStoretranslate.language');
+						var base = root.getAttribute('data-startup-language');
+						show = !!language && !!base && language !== base;
+					} catch (e) {}
+				}
+				if (show) {
+					root.classList.add('wstartup-pending');
+					// Safety net in case the app bundle never starts.
+					setTimeout(function () {
+						root.classList.remove('wstartup-pending');
+					}, 15000);
+				}
+			})();
+		</script>
+	</head>
+	<body>
+		<div id="wstartup" class="wstartup" role="status" aria-live="polite">
+			<div class="wstartup__content">
+				<img class="wstartup__logo" src="logo.svg" alt="" width="64" height="64" />
+				<svg class="wstartup__spinner" viewBox="0 0 50 50" aria-hidden="true">
+					<circle class="wstartup__track" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+					<circle class="wstartup__arc" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+				</svg>
+				<span class="wstartup__label">Loading</span>
+			</div>
+		</div>
+		<app-root></app-root>
+	</body>
+</html>

@@ -1,0 +1,127 @@
+/* Design tokens (CSS variables). Runtime-themable; keep SCSS using var(--token) */
+:root {
+  color-scheme: light;
+
+  /* brand / actions */
+  --c-primary: #6d5efc;
+  --c-on-primary: #ffffff;
+  --c-primary-hover: #5a4bea;
+  --c-secondary: #d64545;
+  --c-secondary-hover: #b13434;
+
+  /* surfaces */
+  --c-bg-primary: #f5f5fa;
+  --c-bg-secondary: #ffffff;
+  --c-bg-tertiary: #ececf6;
+
+  /* content */
+  --c-text: #46465c;
+  --c-text-strong: #14142b;
+  --c-text-muted: #6b6b82;
+  --c-placeholder: #313335ab;
+
+  /* borders & elevation */
+  --c-border: #e1e1ee;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.08);
+
+  /* typography */
+  --ff-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --ff-base: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  --fs: 16px;
+  --letter-spacing: 0.3px;
+
+  /* radius (default rounded) */
+  --radius: 8px;
+  --radius-card: 10px;
+  --radius-btn: 10px;
+
+  /* spacing (default comfortable) */
+  --sp-0: 0px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+  --sp-10: 48px;
+  --sp-12: 56px;
+  --sp-16: 72px;
+  --sp-20: 96px;
+
+  /* layout */
+  --container: 1210px;
+  --gutter: 10px;
+
+  /* motion */
+  --easing: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --motion-fast: 0.15s;
+  --motion: 0.25s;
+  --motion-slow: 0.4s;
+
+  /* focus */
+  --focus-ring: 0 0 0 3px rgba(109, 94, 252, 0.4);
+
+  /* status & code */
+  --c-success: #1f9d68;
+  --c-code-bg: #f0f0f8;
+  --c-diff-add: rgba(31, 157, 104, 0.14);
+  --c-diff-del: rgba(214, 69, 69, 0.14);
+}
+
+/* ========= modes ========= */
+html[data-mode='dark'] {
+  color-scheme: dark;
+
+  /* surfaces */
+  --c-bg-primary: #14141c;
+  --c-bg-secondary: #1c1c27;
+  --c-bg-tertiary: #272735;
+
+  /* borders & elevation */
+  --c-border: #2c2c3d;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+
+  /* content */
+  --c-text: #dcdce8;
+  --c-text-strong: #ffffff;
+  --c-text-muted: #9c9cb4;
+  --c-placeholder: #8a8aa3;
+
+  /* brand, status & code */
+  --c-primary: #8576ff;
+  --c-primary-hover: #9a8dff;
+  --c-success: #3ecf8e;
+  --c-code-bg: #0f0f16;
+  --c-diff-add: rgba(62, 207, 142, 0.16);
+  --c-diff-del: rgba(255, 107, 107, 0.16);
+  --focus-ring: 0 0 0 3px rgba(133, 118, 255, 0.45);
+}
+
+/* ========= density ========= */
+html[data-density='compact'] {
+  --sp-1: 2px;
+  --sp-2: 6px;
+  --sp-3: 10px;
+  --sp-4: 14px;
+  --sp-5: 18px;
+  --sp-6: 22px;
+  --sp-7: 28px;
+  --sp-8: 36px;
+  --sp-10: 42px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+  --sp-20: 84px;
+
+  --gutter: 8px;
+}
+
+/* ========= radius ========= */
+html[data-radius='square'] {
+  --radius: 0px;
+  --radius-card: 0px;
+  --radius-btn: 0px;
+}

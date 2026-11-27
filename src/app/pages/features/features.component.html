@@ -1,0 +1,78 @@
+<div class="mx-auto max-w-[var(--container)] px-4 sm:px-6">
+	<header class="py-12 sm:py-16 lg:py-20">
+		<p
+			class="mb-5 inline-flex rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-1 text-xs font-medium text-[var(--c-text)]"
+		>
+			{{ 'Features' | t }}
+		</p>
+		<h1
+			class="max-w-3xl text-4xl font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--c-text-strong)] sm:text-5xl"
+		>
+			{{ 'Everything you need to build with an agent' | t }}
+		</h1>
+		<p class="mt-6 max-w-2xl text-base leading-8 text-[var(--c-text)] sm:text-lg">
+			{{
+				'OpenUnity combines a familiar coding-agent chat with project management, so you can go from an idea to a reviewed change without leaving one place.'
+					| t
+			}}
+		</p>
+	</header>
+
+	<ul class="grid gap-5 md:grid-cols-2">
+		@for (feature of features; track feature.title) {
+			<li
+				class="flex gap-5 rounded-[calc(var(--radius-card)*1.4)] border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-6"
+			>
+				<span
+					class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--c-bg-tertiary)] text-[var(--c-primary)]"
+				>
+					<span class="material-symbols-outlined text-[26px]" aria-hidden="true">{{ feature.icon }}</span>
+				</span>
+				<div>
+					<h2 class="text-lg font-semibold text-[var(--c-text-strong)]">{{ feature.title | t }}</h2>
+					<p class="mt-2 text-sm leading-7 text-[var(--c-text)]">{{ feature.text | t }}</p>
+				</div>
+			</li>
+		}
+	</ul>
+
+	<section class="py-14 sm:py-20" aria-labelledby="modes-title">
+		<h2
+			id="modes-title"
+			class="max-w-2xl text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)] sm:text-4xl"
+		>
+			{{ 'Two modes, one conversation' | t }}
+		</h2>
+		<p class="mt-4 max-w-2xl text-base leading-8 text-[var(--c-text)]">
+			{{ 'Press Shift+Tab in the chat to switch between thinking and doing at any moment.' | t }}
+		</p>
+		<div class="mt-10 grid gap-5 md:grid-cols-2">
+			<div class="rounded-[calc(var(--radius-card)*1.4)] border border-[var(--c-border)] p-6">
+				<p class="inline-flex items-center gap-2 text-sm font-semibold text-[var(--c-primary)]">
+					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">rule</span>
+					{{ 'Plan mode' | t }}
+				</p>
+				<p class="mt-3 text-sm leading-7 text-[var(--c-text)]">
+					{{
+						'The agent reads your code and writes a plan with clear steps. Nothing in the project is changed, so you can explore ideas safely.'
+							| t
+					}}
+				</p>
+			</div>
+			<div class="rounded-[calc(var(--radius-card)*1.4)] border border-[var(--c-border)] p-6">
+				<p class="inline-flex items-center gap-2 text-sm font-semibold text-[var(--c-primary)]">
+					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+					{{ 'Edit mode' | t }}
+				</p>
+				<p class="mt-3 text-sm leading-7 text-[var(--c-text)]">
+					{{
+						'The agent applies the plan: it edits files, runs commands and reports the result, showing every step and diff so you can review it.'
+							| t
+					}}
+				</p>
+			</div>
+		</div>
+	</section>
+
+	<app-cta-band />
+</div>

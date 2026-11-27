@@ -1,0 +1,251 @@
+<div class="flex h-full flex-col">
+	<header
+		class="flex items-center justify-between gap-3 border-b border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-4 py-3 sm:px-6"
+	>
+		<div class="flex min-w-0 items-center gap-3">
+			<a
+				class="theme-focus inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+				routerLink="/app/projects"
+				[attr.aria-label]="'Back to projects' | t"
+			>
+				<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+			</a>
+			<div class="min-w-0">
+				<h1 class="truncate font-mono text-sm font-semibold text-[var(--c-text-strong)]">
+					{{ project()?.name }}
+				</h1>
+				<p class="truncate text-xs text-[var(--c-text-muted)]">
+					{{ (project()?.repo || project()?.description || 'Local project') | t }}
+				</p>
+			</div>
+		</div>
+		<button
+			class="theme-interactive theme-focus inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)] disabled:opacity-40"
+			[disabled]="!chat.messages().length"
+			(click)="chat.clear()"
+			type="button"
+		>
+			<span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete_sweep</span>
+			<span class="hidden sm:inline">{{ 'Clear chat' | t }}</span>
+		</button>
+	</header>
+
+	<div #scroller class="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
+		<div class="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6">
+			@if (!chat.messages().length) {
+				<div class="py-10 text-center sm:py-16">
+					<img class="mx-auto h-14 w-14" src="logo.svg" alt="" width="56" height="56" />
+					<h2 class="mt-5 text-2xl font-semibold tracking-[-0.02em] text-[var(--c-text-strong)]">
+						{{ 'What should we build in' | t }} <span class="font-mono">{{ project()?.name }}</span>?
+					</h2>
+					<p class="mt-2 text-sm text-[var(--c-text)]">
+						{{ 'The agent reads your code, runs commands and edits files. Shift+Tab switches between plan and edit mode.' | t }}
+					</p>
+					<div class="mt-6 flex flex-wrap justify-center gap-2">
+						@for (suggestion of suggestions; track suggestion) {
+							<button
+								class="theme-interactive theme-focus min-h-10 rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-4 text-sm text-[var(--c-text)] hover:border-[var(--c-primary)] hover:text-[var(--c-text-strong)]"
+								(click)="useSuggestion(suggestion)"
+								type="button"
+							>
+								{{ suggestion | t }}
+							</button>
+						}
+					</div>
+				</div>
+			}
+
+			@for (message of chat.messages(); track message.id) {
+				@if (message.role === 'user') {
+					<div
+						class="flex gap-3 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-4 py-3 font-mono text-sm leading-6 text-[var(--c-text-strong)]"
+					>
+						<span class="select-none text-[var(--c-primary)]" aria-hidden="true">&gt;</span>
+						<p class="min-w-0 whitespace-pre-wrap break-words">{{ $any(message.blocks[0]).text }}</p>
+					</div>
+				} @else {
+					<div class="space-y-3 text-sm leading-7 text-[var(--c-text)]">
+						@for (block of message.blocks; track $index) {
+							@if (block.kind === 'tool') {
+								<div class="font-mono text-[13px] leading-6">
+									<p class="flex items-baseline gap-2 text-[var(--c-text-strong)]">
+										<span
+											[class]="
+												block.status === 'running'
+													? 'animate-pulse text-[var(--c-primary)]'
+													: 'text-[var(--c-success)]'
+											"
+											aria-hidden="true"
+											>●</span
+										>
+										<span class="min-w-0 break-all">
+											<span class="font-semibold">{{ block.tool }}</span
+											><span class="text-[var(--c-text-muted)]">({{ block.target }})</span>
+										</span>
+									</p>
+									@if (block.status === 'running') {
+										<p class="pl-5 text-[var(--c-text-muted)]">{{ '⎿ Running…' | t }}</p>
+									} @else if (block.lines.length) {
+										<p class="pl-5 text-[var(--c-text-muted)]">⎿ {{ block.lines[0] }}</p>
+										@for (line of details(block); track $index) {
+											<p
+												class="ml-5 whitespace-pre-wrap break-all px-2"
+												[class]="
+													lineKind(line) === 'add'
+														? 'bg-[var(--c-diff-add)]'
+														: lineKind(line) === 'del'
+															? 'bg-[var(--c-diff-del)]'
+															: 'text-[var(--c-text-muted)]'
+												"
+											>
+												{{ line }}
+											</p>
+										}
+									}
+								</div>
+							} @else {
+								<div class="flex gap-2">
+									<span class="mt-0.5 select-none text-[var(--c-primary)]" aria-hidden="true">●</span>
+									<div class="min-w-0 flex-1 space-y-3">
+										@for (rich of parse(block.text); track $index) {
+											@switch (rich.kind) {
+												@case ('p') {
+													<p class="break-words">
+														@for (part of rich.inline; track $index) {
+															@if (part.code) {
+																<code
+																	class="rounded bg-[var(--c-code-bg)] px-1.5 py-0.5 font-mono text-[12.5px] text-[var(--c-text-strong)]"
+																	>{{ part.text }}</code
+																>
+															} @else if (part.bold) {
+																<strong class="font-semibold text-[var(--c-text-strong)]">{{ part.text }}</strong>
+															} @else if (part.italic) {
+																<em>{{ part.text }}</em>
+															} @else {
+																{{ part.text }}
+															}
+														}
+													</p>
+												}
+												@case ('list') {
+													<ul class="space-y-1 pl-5" [class]="rich.ordered ? 'list-decimal' : 'list-disc'">
+														@for (item of rich.items; track $index) {
+															<li>
+																@for (part of item; track $index) {
+																	@if (part.code) {
+																		<code
+																			class="rounded bg-[var(--c-code-bg)] px-1.5 py-0.5 font-mono text-[12.5px] text-[var(--c-text-strong)]"
+																			>{{ part.text }}</code
+																		>
+																	} @else if (part.bold) {
+																		<strong class="font-semibold text-[var(--c-text-strong)]">{{
+																			part.text
+																		}}</strong>
+																	} @else {
+																		{{ part.text }}
+																	}
+																}
+															</li>
+														}
+													</ul>
+												}
+												@case ('code') {
+													<div class="overflow-hidden rounded-xl border border-[var(--c-border)] bg-[var(--c-code-bg)]">
+														<div
+															class="flex items-center justify-between border-b border-[var(--c-border)] px-3 py-1.5 text-xs text-[var(--c-text-muted)]"
+														>
+															<span class="font-mono">{{ rich.lang || 'text' }}</span>
+															<button
+																class="theme-focus inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:text-[var(--c-text-strong)]"
+																(click)="copy(rich.code)"
+																type="button"
+															>
+																<span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{
+																	copied() === rich.code ? 'check' : 'content_copy'
+																}}</span>
+																{{ (copied() === rich.code ? 'Copied' : 'Copy') | t }}
+															</button>
+														</div>
+														<pre class="overflow-x-auto p-3 font-mono text-[13px] leading-6 text-[var(--c-text-strong)]"><code>{{ rich.code }}</code></pre>
+													</div>
+												}
+											}
+										}
+									</div>
+								</div>
+							}
+						}
+						@if (message.streaming && !message.blocks.length) {
+							<p class="flex items-center gap-2 font-mono text-[13px] text-[var(--c-text-muted)]">
+								<span class="animate-pulse text-[var(--c-primary)]" aria-hidden="true">●</span>
+								{{ 'Thinking…' | t }}
+							</p>
+						}
+					</div>
+				}
+			}
+		</div>
+	</div>
+
+	<div class="border-t border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 py-4 sm:px-6">
+		<div class="mx-auto w-full max-w-3xl">
+			<div
+				class="rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-3 focus-within:border-[var(--c-primary)]"
+			>
+				<textarea
+					#input
+					class="block max-h-52 min-h-12 w-full resize-none bg-transparent px-2 py-1 font-mono text-sm leading-6 text-[var(--c-text-strong)] outline-none placeholder:text-[var(--c-placeholder)]"
+					rows="1"
+					[attr.aria-label]="'Message to the agent' | t"
+					[placeholder]="'Ask the agent to build, fix or explain something…' | t"
+					[value]="draft()"
+					(input)="onInput($event)"
+					(keydown)="onKeydown($event)"
+				></textarea>
+				<div class="mt-2 flex items-center justify-between gap-2">
+					<button
+						class="theme-interactive theme-focus inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--c-border)] px-3 text-xs font-medium"
+						[class]="
+							mode() === 'plan'
+								? 'bg-[var(--c-primary)]/15 text-[var(--c-primary)]'
+								: 'text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]'
+						"
+						[attr.aria-label]="(mode() === 'plan' ? 'Plan mode' : 'Edit mode') | t"
+						[attr.title]="'Shift+Tab' | t"
+						(click)="toggleMode()"
+						type="button"
+					>
+						<span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{
+							mode() === 'plan' ? 'rule' : 'edit'
+						}}</span>
+						{{ (mode() === 'plan' ? 'Plan mode' : 'Edit mode') | t }}
+					</button>
+
+					@if (chat.busy()) {
+						<button
+							class="theme-interactive theme-focus inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--c-bg-tertiary)] px-4 text-sm font-semibold text-[var(--c-text-strong)]"
+							(click)="chat.stop()"
+							type="button"
+						>
+							<span class="material-symbols-outlined text-[18px]" aria-hidden="true">stop_circle</span>
+							{{ 'Stop' | t }}
+						</button>
+					} @else {
+						<button
+							class="theme-interactive theme-focus inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--c-primary)] text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)] disabled:opacity-40"
+							[attr.aria-label]="'Send message' | t"
+							[disabled]="!draft().trim()"
+							(click)="send()"
+							type="button"
+						>
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_upward</span>
+						</button>
+					}
+				</div>
+			</div>
+			<p class="mt-2 text-center text-xs text-[var(--c-text-muted)]">
+				{{ 'Enter to send · Shift+Enter for a new line · Esc to interrupt · Demo agent: replies are scripted' | t }}
+			</p>
+		</div>
+	</div>
+</div>

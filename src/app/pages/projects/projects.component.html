@@ -1,0 +1,208 @@
+<div class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
+	<div class="flex flex-wrap items-end justify-between gap-4">
+		<div>
+			<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]">{{ 'Projects' | t }}</h1>
+			<p class="mt-1 text-sm text-[var(--c-text)]">
+				{{ 'Total projects' | t }}: {{ total() }}. {{ 'Open one to talk to the agent.' | t }}
+			</p>
+		</div>
+		<button
+			class="theme-interactive theme-focus inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-btn)] bg-[var(--c-primary)] px-5 text-sm font-semibold text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)]"
+			(click)="openCreate()"
+			type="button"
+		>
+			<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+			{{ 'New project' | t }}
+		</button>
+	</div>
+
+	@if (formOpen()) {
+		<form
+			class="mt-6 space-y-4 rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-5"
+			(submit)="submit($event)"
+			[attr.aria-label]="(editingId() ? 'Edit project' : 'New project') | t"
+		>
+			<h2 class="text-base font-semibold text-[var(--c-text-strong)]">
+				{{ (editingId() ? 'Edit project' : 'New project') | t }}
+			</h2>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="project-name"
+						>{{ 'Name' | t }}</label
+					>
+					<input
+						id="project-name"
+						class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+						[placeholder]="'my-awesome-app' | t"
+						autofocus
+						[value]="draftName()"
+						(input)="draftName.set($any($event.target).value)"
+					/>
+				</div>
+				<div>
+					<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="project-repo"
+						>{{ 'Repository (optional)' | t }}</label
+					>
+					<input
+						id="project-repo"
+						class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+						[placeholder]="'github.com/you/repo' | t"
+						[value]="draftRepo()"
+						(input)="draftRepo.set($any($event.target).value)"
+					/>
+				</div>
+			</div>
+			<div>
+				<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="project-description"
+					>{{ 'Description' | t }}</label
+				>
+				<textarea
+					id="project-description"
+					class="theme-focus min-h-24 w-full resize-y rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 py-3 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+					[placeholder]="'What are you building?' | t"
+					[value]="draftDescription()"
+					(input)="draftDescription.set($any($event.target).value)"
+				></textarea>
+			</div>
+			<div class="flex justify-end gap-2">
+				<button
+					class="theme-interactive theme-focus min-h-11 rounded-[var(--radius-btn)] px-5 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+					(click)="closeForm()"
+					type="button"
+				>
+					{{ 'Cancel' | t }}
+				</button>
+				<button
+					class="theme-interactive theme-focus min-h-11 rounded-[var(--radius-btn)] bg-[var(--c-primary)] px-5 text-sm font-semibold text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)] disabled:opacity-50"
+					[disabled]="!draftName().trim()"
+					type="submit"
+				>
+					{{ (editingId() ? 'Save changes' : 'Create and open') | t }}
+				</button>
+			</div>
+		</form>
+	}
+
+	<div class="relative mt-6">
+		<span
+			class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-[var(--c-text-muted)]"
+			aria-hidden="true"
+			>search</span
+		>
+		<input
+			class="theme-focus min-h-11 w-full rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] pl-10 pr-4 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+			type="search"
+			[placeholder]="'Search projects' | t"
+			[attr.aria-label]="'Search projects' | t"
+			[value]="query()"
+			(input)="query.set($any($event.target).value)"
+		/>
+	</div>
+
+	@for (section of sections(); track section.title) {
+		<section class="mt-8">
+			@if (section.title) {
+				<h2 class="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--c-text-muted)]">
+					{{ section.title | t }}
+				</h2>
+			}
+			<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				@for (project of section.items; track project.id) {
+					<li
+						class="group relative flex flex-col rounded-2xl border bg-[var(--c-bg-secondary)] p-5 transition-colors hover:border-[var(--c-primary)]"
+						[class]="project.pinned ? 'border-[var(--c-primary)]/50' : 'border-[var(--c-border)]'"
+					>
+						<a
+							class="theme-focus -m-1 flex-1 rounded-lg p-1 after:absolute after:inset-0 after:rounded-2xl"
+							[routerLink]="['/app/projects', project.id]"
+						>
+							<span
+								class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--c-bg-tertiary)] text-[var(--c-primary)]"
+							>
+								<span class="material-symbols-outlined text-[22px]" aria-hidden="true">terminal</span>
+							</span>
+							<h3 class="mt-4 truncate pr-10 text-base font-semibold text-[var(--c-text-strong)]">
+								{{ project.name }}
+							</h3>
+							<p class="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-[var(--c-text)]">
+								{{ (project.description || 'No description yet.') | t }}
+							</p>
+						</a>
+
+						<button
+							class="theme-focus absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[var(--c-bg-tertiary)]"
+							[class]="project.pinned ? 'text-[var(--c-primary)]' : 'text-[var(--c-text-muted)]'"
+							[attr.aria-label]="((project.pinned ? 'Unpin project' : 'Pin project') | t) + ': ' + project.name"
+							[attr.aria-pressed]="project.pinned"
+							[attr.title]="(project.pinned ? 'Unpin project' : 'Pin project') | t"
+							(click)="togglePin(project)"
+							type="button"
+						>
+							<span
+								class="material-symbols-outlined text-[20px]"
+								[style.font-variation-settings]="project.pinned ? '\'FILL\' 1' : null"
+								aria-hidden="true"
+								>push_pin</span
+							>
+						</button>
+
+						<div class="relative z-10 mt-4 flex items-center justify-between gap-2">
+							<span class="truncate text-xs text-[var(--c-text-muted)]">
+								{{ ago(project.updatedAt) }}
+							</span>
+							@if (confirmDelete() === project.id) {
+								<span class="flex items-center gap-1">
+									<button
+										class="theme-focus min-h-9 rounded-full bg-[var(--c-secondary)] px-3 text-xs font-semibold text-white hover:bg-[var(--c-secondary-hover)]"
+										(click)="remove(project)"
+										type="button"
+									>
+										{{ 'Delete' | t }}
+									</button>
+									<button
+										class="theme-focus min-h-9 rounded-full px-3 text-xs font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+										(click)="confirmDelete.set('')"
+										type="button"
+									>
+										{{ 'Cancel' | t }}
+									</button>
+								</span>
+							} @else {
+								<span class="flex items-center">
+									<button
+										class="theme-focus inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--c-text-muted)] hover:bg-[var(--c-bg-tertiary)] hover:text-[var(--c-text-strong)]"
+										[attr.aria-label]="('Edit project' | t) + ': ' + project.name"
+										[attr.title]="'Edit project' | t"
+										(click)="openEdit(project)"
+										type="button"
+									>
+										<span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+									</button>
+									<button
+										class="theme-focus inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--c-text-muted)] hover:bg-[var(--c-bg-tertiary)] hover:text-[var(--c-secondary)]"
+										[attr.aria-label]="('Delete' | t) + ' ' + project.name"
+										[attr.title]="'Delete' | t"
+										(click)="confirmDelete.set(project.id)"
+										type="button"
+									>
+										<span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+									</button>
+								</span>
+							}
+						</div>
+					</li>
+				}
+			</ul>
+		</section>
+	} @empty {
+		<p
+			class="mt-6 rounded-2xl border border-dashed border-[var(--c-border)] p-10 text-center text-sm text-[var(--c-text)]"
+		>
+			@if (total() === 0) {
+				{{ 'You have no projects yet. Create the first one to start a conversation with the agent.' | t }}
+			} @else {
+				{{ 'No projects match your search.' | t }}
+			}
+		</p>
+	}
+</div>

@@ -1,0 +1,123 @@
+<div class="mx-auto max-w-[var(--container)] px-4 sm:px-6">
+	<section
+		class="grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:py-24"
+		aria-labelledby="landing-title"
+	>
+		<div class="min-w-0">
+			<p
+				class="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-1 text-xs font-medium text-[var(--c-text)]"
+			>
+				<span class="h-2 w-2 rounded-full bg-[var(--c-success)]" aria-hidden="true"></span>
+				{{ 'Open source AI workspace' | t }}
+			</p>
+			<h1
+				id="landing-title"
+				class="text-4xl font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--c-text-strong)] sm:text-5xl lg:text-6xl"
+			>
+				{{ 'Build your projects with an' | t }}
+				<span class="text-[var(--c-primary)]">{{ 'AI coding agent' | t }}</span>
+			</h1>
+			<p class="mt-6 max-w-xl text-base leading-8 text-[var(--c-text)] sm:text-lg">
+				{{
+					'OpenUnity brings your projects and a Claude Code-style chat into one open workspace. Describe what you need, review every step and ship faster.'
+						| t
+				}}
+			</p>
+			<div class="mt-8 flex flex-wrap items-center gap-3">
+				<a
+					class="theme-interactive theme-focus inline-flex min-h-12 items-center gap-3 rounded-[var(--radius-btn)] bg-[var(--c-primary)] px-6 py-3 text-sm font-semibold text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)]"
+					routerLink="/auth"
+					[queryParams]="{ mode: 'signup' }"
+				>
+					{{ 'Get started free' | t }} <span aria-hidden="true">→</span>
+				</a>
+				<a
+					class="theme-interactive theme-focus inline-flex min-h-12 items-center rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-6 py-3 text-sm font-semibold text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]"
+					routerLink="/how-it-works"
+				>
+					{{ 'See how it works' | t }}
+				</a>
+			</div>
+		</div>
+
+		<!-- Static preview of the chat page: plain HTML, so it prerenders with the page. -->
+		<figure
+			class="min-w-0 overflow-hidden rounded-2xl border border-[var(--c-border)] bg-[var(--c-code-bg)] shadow-[var(--shadow-md)]"
+			[attr.aria-label]="'Preview of the OpenUnity agent chat' | t"
+		>
+			<div
+				class="flex items-center gap-2 border-b border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-4 py-3"
+			>
+				<span class="h-3 w-3 rounded-full bg-[#ff5f57]" aria-hidden="true"></span>
+				<span class="h-3 w-3 rounded-full bg-[#febc2e]" aria-hidden="true"></span>
+				<span class="h-3 w-3 rounded-full bg-[#28c840]" aria-hidden="true"></span>
+				<span class="ml-3 font-mono text-xs text-[var(--c-text-muted)]">my-first-project</span>
+			</div>
+			<div class="space-y-4 p-5 font-mono text-[13px] leading-6 text-[var(--c-text)]">
+				<p>
+					<span class="text-[var(--c-primary)]">&gt;</span>
+					<span class="text-[var(--c-text-strong)]"> {{ 'fix the crash on an empty list' | t }}</span>
+				</p>
+				<div>
+					<p><span class="text-[var(--c-success)]">●</span> Grep(FIXME|throw new Error)</p>
+					<p class="pl-4 text-[var(--c-text-muted)]">{{ '⎿ 1 match in 1 file' | t }}</p>
+				</div>
+				<div>
+					<p><span class="text-[var(--c-success)]">●</span> Edit(src/app/items.service.ts)</p>
+					<p class="pl-4 text-[var(--c-text-muted)]">{{ '⎿ Updated 1 line' | t }}</p>
+					<p class="ml-4 bg-[var(--c-diff-del)] px-2">-&nbsp; return items[0].id;</p>
+					<p class="ml-4 bg-[var(--c-diff-add)] px-2">+&nbsp; return items[0]?.id ?? '';</p>
+				</div>
+				<div>
+					<p><span class="text-[var(--c-success)]">●</span> Bash(npm run build)</p>
+					<p class="pl-4 text-[var(--c-text-muted)]">{{ '⎿ Build completed in 8.4s' | t }}</p>
+				</div>
+				<p class="font-sans text-sm text-[var(--c-text-strong)]">
+					<span class="text-[var(--c-primary)]">●</span>
+					{{
+						'The crash came from reading the first item of an empty list. It is fixed and the build is green.'
+							| t
+					}}
+				</p>
+			</div>
+		</figure>
+	</section>
+
+	<section class="border-t border-[var(--c-border)] py-14 sm:py-20" aria-labelledby="why-title">
+		<h2
+			id="why-title"
+			class="max-w-2xl text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)] sm:text-4xl"
+		>
+			{{ 'One workspace instead of ten tabs' | t }}
+		</h2>
+		<p class="mt-4 max-w-2xl text-base leading-8 text-[var(--c-text)]">
+			{{
+				'Your projects, your conversations with the agent and your team context live together, so nothing gets lost between a chat window and a code editor.'
+					| t
+			}}
+		</p>
+		<ul class="mt-10 grid gap-5 md:grid-cols-3">
+			@for (teaser of teasers; track teaser.path) {
+				<li
+					class="group relative flex flex-col rounded-[calc(var(--radius-card)*1.4)] border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-6 transition-colors hover:border-[var(--c-primary)]"
+				>
+					<span
+						class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--c-bg-tertiary)] text-[var(--c-primary)]"
+					>
+						<span class="material-symbols-outlined text-[24px]" aria-hidden="true">{{ teaser.icon }}</span>
+					</span>
+					<h3 class="mt-5 text-lg font-semibold text-[var(--c-text-strong)]">{{ teaser.title | t }}</h3>
+					<p class="mt-2 flex-1 text-sm leading-7 text-[var(--c-text)]">{{ teaser.text | t }}</p>
+					<a
+						class="theme-focus mt-5 inline-flex items-center gap-2 rounded-md text-sm font-semibold text-[var(--c-primary)] after:absolute after:inset-0 after:rounded-[calc(var(--radius-card)*1.4)]"
+						[routerLink]="teaser.path"
+					>
+						{{ teaser.link | t }} <span aria-hidden="true">→</span>
+					</a>
+				</li>
+			}
+		</ul>
+	</section>
+
+	<app-cta-band />
+</div>

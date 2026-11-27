@@ -1,0 +1,165 @@
+<div class="flex h-dvh overflow-hidden bg-[var(--c-bg-primary)]">
+	@if (navOpen()) {
+		<button
+			class="fixed inset-0 z-30 bg-black/50 lg:hidden"
+			[attr.aria-label]="'Close menu' | t"
+			(click)="navOpen.set(false)"
+			type="button"
+		></button>
+	}
+
+	<aside
+		class="fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--c-border)] bg-[var(--c-bg-secondary)] transition-transform duration-200 lg:static lg:translate-x-0"
+		[class.-translate-x-full]="!navOpen()"
+		[attr.aria-label]="'Workspace navigation' | t"
+	>
+		<div class="flex items-center justify-between px-4 py-4">
+			<a class="theme-focus inline-flex items-center gap-2.5 rounded-md" routerLink="/app/projects" (click)="navOpen.set(false)">
+				<img class="h-8 w-8" src="logo.svg" alt="" width="32" height="32" />
+				<span class="text-base font-semibold tracking-tight text-[var(--c-text-strong)]">{{
+					company.name
+				}}</span>
+			</a>
+			<button
+				class="theme-focus inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)] lg:hidden"
+				[attr.aria-label]="'Close menu' | t"
+				(click)="navOpen.set(false)"
+				type="button"
+			>
+				<span class="material-symbols-outlined" aria-hidden="true">close</span>
+			</button>
+		</div>
+
+		<nav class="px-3" [attr.aria-label]="'Main' | t">
+			@for (link of links; track link.path) {
+				<a
+					class="theme-interactive theme-focus flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+					[routerLink]="link.path"
+					[routerLinkActiveOptions]="{ exact: link.exact }"
+					routerLinkActive="!bg-[var(--c-bg-tertiary)] !text-[var(--c-text-strong)]"
+					(click)="navOpen.set(false)"
+				>
+					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ link.icon }}</span>
+					{{ link.label | t }}
+				</a>
+			}
+		</nav>
+
+		<div class="mt-5 min-h-0 flex-1 overflow-y-auto px-3">
+			<p class="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--c-text-muted)]">
+				{{ 'Recent' | t }}
+			</p>
+			<div class="relative mx-1 mb-2">
+				<span
+					class="material-symbols-outlined pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[18px] text-[var(--c-text-muted)]"
+					aria-hidden="true"
+					>search</span
+				>
+				<input
+					class="theme-focus min-h-10 w-full rounded-full border border-[var(--c-border)] bg-[var(--c-bg-primary)] pl-9 pr-3 text-sm text-[var(--c-text-strong)] placeholder:text-[var(--c-placeholder)]"
+					type="search"
+					[placeholder]="'Search projects' | t"
+					[attr.aria-label]="'Search projects' | t"
+					[value]="query()"
+					(input)="query.set($any($event.target).value)"
+				/>
+			</div>
+			<ul class="space-y-0.5">
+				@for (project of recent(); track project.id) {
+					<li>
+						<a
+							class="theme-interactive theme-focus flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+							[routerLink]="['/app/projects', project.id]"
+							routerLinkActive="!bg-[var(--c-bg-tertiary)] !text-[var(--c-text-strong)]"
+							(click)="navOpen.set(false)"
+						>
+							<span class="material-symbols-outlined text-[18px] text-[var(--c-text-muted)]" aria-hidden="true"
+								>{{ project.pinned ? 'push_pin' : 'chat_bubble' }}</span
+							>
+							<span class="truncate">{{ project.name }}</span>
+						</a>
+					</li>
+				} @empty {
+					<li class="px-3 py-2 text-sm text-[var(--c-text-muted)]">
+						{{ (query().trim() ? 'No projects match your search.' : 'No projects yet.') | t }}
+					</li>
+				}
+			</ul>
+		</div>
+
+		<div class="border-t border-[var(--c-border)] p-3">
+			<a
+				class="theme-interactive theme-focus flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+				routerLink="/app/settings"
+				routerLinkActive="!bg-[var(--c-bg-tertiary)] !text-[var(--c-text-strong)]"
+				(click)="navOpen.set(false)"
+			>
+				<span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+				{{ 'Settings' | t }}
+			</a>
+
+			<a
+				class="theme-interactive theme-focus mt-1 flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 hover:bg-[var(--c-bg-tertiary)]"
+				routerLink="/app/settings"
+				[attr.aria-label]="'Profile' | t"
+				[attr.title]="'Profile' | t"
+				(click)="navOpen.set(false)"
+			>
+				<span
+					class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--c-primary)] text-sm font-semibold text-[var(--c-on-primary)]"
+					aria-hidden="true"
+					>{{ auth.initials() }}</span
+				>
+				<div class="min-w-0 flex-1">
+					<p class="truncate text-sm font-semibold text-[var(--c-text-strong)]">{{ auth.user()?.name }}</p>
+					<p class="truncate text-xs text-[var(--c-text-muted)]">{{ auth.user()?.email }}</p>
+				</div>
+			</a>
+
+			<div class="mt-1 flex items-center justify-between gap-2 px-2">
+				<app-language-switch [compact]="true" />
+				<div class="flex items-center gap-1">
+					<button
+						class="theme-focus inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+						[attr.aria-label]="(dark() ? 'Switch to light mode' : 'Switch to dark mode') | t"
+						(click)="toggleTheme()"
+						type="button"
+					>
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{
+							dark() ? 'light_mode' : 'dark_mode'
+						}}</span>
+					</button>
+					<button
+						class="theme-focus inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+						[attr.aria-label]="'Sign out' | t"
+						[attr.title]="'Sign out' | t"
+						(click)="signOutDialog.ask()"
+						type="button"
+					>
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+					</button>
+				</div>
+			</div>
+		</div>
+	</aside>
+
+	<div class="flex min-w-0 flex-1 flex-col">
+		<header
+			class="flex items-center gap-3 border-b border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-2 lg:hidden"
+		>
+			<button
+				class="theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]"
+				[attr.aria-label]="'Open menu' | t"
+				(click)="navOpen.set(true)"
+				type="button"
+			>
+				<span class="material-symbols-outlined" aria-hidden="true">menu</span>
+			</button>
+			<span class="text-base font-semibold text-[var(--c-text-strong)]">{{ company.name }}</span>
+		</header>
+		<main class="min-h-0 flex-1 overflow-y-auto">
+			<router-outlet />
+		</main>
+	</div>
+	<app-sign-out-dialog />
+</div>
