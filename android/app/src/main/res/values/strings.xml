@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Open Unity</string>
+    <string name="title_activity_main">Open Unity</string>
+    <string name="package_name">open.unity.itkp</string>
+    <string name="custom_url_scheme">open.unity.itkp</string>
+</resources>
