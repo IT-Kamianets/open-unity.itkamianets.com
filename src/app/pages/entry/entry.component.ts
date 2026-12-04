@@ -5,7 +5,8 @@ import { AuthService } from '../../feature/auth/auth.service';
 /**
  * The address `/` is the door of the app, like opening Claude: signed-in people go straight to their
  * projects, everyone else must sign up or sign in first. The marketing site lives at `/welcome`.
- * The redirect runs in the browser (accounts live there), so the prerendered HTML is only a logo.
+ * The redirect runs in the browser after Firebase has restored the session, so the prerendered HTML
+ * is only a logo.
  */
 @Component({
 	template: `
@@ -19,13 +20,9 @@ export class EntryComponent {
 		const router = inject(Router);
 		const auth = inject(AuthService);
 
-		afterNextRender(() => {
-			void router.navigate(
-				auth.signedIn() ? ['/app/projects'] : ['/auth'],
-				auth.signedIn() || auth.hasAccounts()
-					? { replaceUrl: true }
-					: { replaceUrl: true, queryParams: { mode: 'signup' } },
-			);
+		afterNextRender(async () => {
+			await auth.whenReady();
+			await router.navigate([auth.signedIn() ? '/app/projects' : '/auth'], { replaceUrl: true });
 		});
 	}
 }

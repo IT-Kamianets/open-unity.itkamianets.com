@@ -1,7 +1,10 @@
-import { computed, Service, signal } from '@angular/core';
-import { createId, readStore, removeStore, writeStore } from '../storage/local-store';
+import { isPlatformBrowser } from '@angular/common';
+import { computed, inject, PLATFORM_ID, Service, signal } from '@angular/core';
+import type { User as FirebaseUser } from 'firebase/auth';
+import { FirebaseService } from '../firebase/firebase.service';
 
 export interface User {
+	/** The Firebase uid: the same person has the same id in every app of the Firebase project. */
 	id: string;
 	name: string;
 	email: string;
@@ -12,40 +15,48 @@ export interface User {
 
 export type UserPatch = Partial<Pick<User, 'name' | 'role' | 'bio'>>;
 
-const SESSION_KEY = 'openunity.session';
-const ACCOUNTS_KEY = 'openunity.accounts';
+/** OpenUnity-only profile document (the id is the uid): name, role and bio. */
+export const USERS_COLLECTION = 'openunity_users';
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const CODE_LIFETIME_MS = 10 * 60 * 1000;
-const MAX_CODE_ATTEMPTS = 5;
 
 /**
- * Demo authentication that lives in the browser only. There is no backend yet: accounts are kept as
- * profiles in localStorage and passwords are validated but never stored. Replace the bodies of
- * `signIn` / `signUp` with real API calls when a backend exists; the rest of the app only reads
- * `user()` and `signedIn()`.
+ * Real sign-in with Firebase Authentication (email and password). The session survives reloads, so
+ * `whenReady()` resolves only after Firebase has said who is signed in; guards and the entry page
+ * wait for it. Pages read `user()` and `signedIn()` as before.
  */
 @Service()
 export class AuthService {
-	private readonly _user = signal<User | null>(readStore<User | null>(SESSION_KEY, null));
-
-	private _deletion: { code: string; expires: number; attempts: number } | null = null;
+	private readonly _firebase = inject(FirebaseService);
+	private readonly _user = signal<User | null>(null);
+	private readonly _ready = signal(false);
+	private readonly _readyPromise: Promise<void>;
 
 	readonly user = this._user.asReadonly();
 	readonly signedIn = computed(() => this._user() !== null);
+	/** False until Firebase has restored (or found no) session. */
+	readonly ready = this._ready.asReadonly();
 	readonly initials = computed(() => initialsOf(this._user()?.name ?? ''));
+
+	constructor() {
+		this._readyPromise = isPlatformBrowser(inject(PLATFORM_ID)) ? this._listen() : Promise.resolve();
+	}
+
+	whenReady(): Promise<void> {
+		return this._readyPromise;
+	}
 
 	async signIn(email: string, password: string): Promise<void> {
 		const normalized = this._validate(email, password);
+		const [auth, { signInWithEmailAndPassword }] = await Promise.all([this._firebase.auth(), import('firebase/auth')]);
 
-		await _latency();
+		try {
+			const credential = await signInWithEmailAndPassword(auth, normalized, password);
 
-		const account = this._accounts()[normalized];
-
-		if (!account) {
-			throw new Error('No user with this email. Check the address or create an account.');
+			await this._apply(credential.user);
+		} catch (error) {
+			throw new Error(authMessage(error));
 		}
-
-		this._start(account);
 	}
 
 	async signUp(name: string, email: string, password: string): Promise<void> {
@@ -55,26 +66,38 @@ export class AuthService {
 			throw new Error('Enter your name.');
 		}
 
-		await _latency();
+		const [auth, { createUserWithEmailAndPassword, updateProfile }, db, { doc, setDoc, serverTimestamp }] =
+			await Promise.all([
+				this._firebase.auth(),
+				import('firebase/auth'),
+				this._firebase.db(),
+				import('firebase/firestore'),
+			]);
 
-		if (this._accounts()[normalized]) {
-			throw new Error('An account with this email already exists. Sign in instead.');
+		try {
+			const credential = await createUserWithEmailAndPassword(auth, normalized, password);
+			const displayName = name.trim();
+
+			await updateProfile(credential.user, { displayName });
+			await setDoc(
+				doc(db, USERS_COLLECTION, credential.user.uid),
+				{ name: displayName, role: '', bio: '', createdAt: serverTimestamp() },
+				{ merge: true },
+			).catch(() => undefined);
+			await this._apply(credential.user);
+		} catch (error) {
+			throw new Error(authMessage(error));
 		}
-
-		this._start(this._createProfile(name.trim(), normalized));
 	}
 
-	/** True when someone has already registered in this browser. */
-	hasAccounts(): boolean {
-		return Object.keys(this._accounts()).length > 0;
-	}
+	async signOut(): Promise<void> {
+		const [auth, { signOut }] = await Promise.all([this._firebase.auth(), import('firebase/auth')]);
 
-	signOut() {
+		await signOut(auth);
 		this._user.set(null);
-		removeStore(SESSION_KEY);
 	}
 
-	updateProfile(patch: UserPatch) {
+	async updateProfile(patch: UserPatch): Promise<void> {
 		const current = this._user();
 
 		if (!current) {
@@ -86,68 +109,79 @@ export class AuthService {
 			...patch,
 			name: (patch.name ?? current.name).trim() || current.name,
 		};
+		const [auth, { updateProfile }, db, { doc, setDoc }] = await Promise.all([
+			this._firebase.auth(),
+			import('firebase/auth'),
+			this._firebase.db(),
+			import('firebase/firestore'),
+		]);
 
+		if (auth.currentUser && next.name !== current.name) {
+			await updateProfile(auth.currentUser, { displayName: next.name });
+		}
+
+		await setDoc(
+			doc(db, USERS_COLLECTION, current.id),
+			{ name: next.name, role: next.role, bio: next.bio },
+			{ merge: true },
+		);
 		this._user.set(next);
-		this._save(next);
 	}
 
 	/**
-	 * Starts the account deletion check: creates a 6-digit code valid for 10 minutes and returns it.
-	 * There is no mail server in the demo, so the page shows the returned code instead of an email.
-	 * With a backend, the server emails the code and this method returns nothing.
+	 * Asks the person to prove who they are again, which Firebase requires before deleting an
+	 * account. Throws a readable error when the password is wrong.
 	 */
-	async requestDeletionCode(): Promise<string> {
-		await _latency();
+	async confirmPassword(password: string): Promise<void> {
+		const [auth, { EmailAuthProvider, reauthenticateWithCredential }] = await Promise.all([
+			this._firebase.auth(),
+			import('firebase/auth'),
+		]);
+		const current = auth.currentUser;
 
-		const random = new Uint32Array(1);
+		if (!current?.email) {
+			throw new Error('Please sign in again and repeat.');
+		}
 
-		crypto.getRandomValues(random);
+		try {
+			await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, password));
+		} catch (error) {
+			const code = (error as { code?: string }).code;
 
-		const code = String(100000 + (random[0]! % 900000));
-
-		this._deletion = { code, expires: Date.now() + CODE_LIFETIME_MS, attempts: 0 };
-
-		return code;
+			throw new Error(
+				code === 'auth/wrong-password' || code === 'auth/invalid-credential'
+					? 'Wrong password. Try again.'
+					: authMessage(error),
+			);
+		}
 	}
 
-	/** Throws when the code is missing, expired, used up or wrong; returns when it is correct. */
-	verifyDeletionCode(code: string) {
-		const pending = this._deletion;
+	/**
+	 * Deletes the OpenUnity profile and the Firebase account. Call `confirmPassword()` first and
+	 * delete the person's other data before this, while they are still signed in.
+	 */
+	async deleteAccount(): Promise<void> {
+		const [auth, { deleteUser }, db, { doc, deleteDoc }] = await Promise.all([
+			this._firebase.auth(),
+			import('firebase/auth'),
+			this._firebase.db(),
+			import('firebase/firestore'),
+		]);
+		const current = auth.currentUser;
 
-		if (!pending) {
-			throw new Error('Request a code first.');
+		if (!current) {
+			return;
 		}
 
-		if (Date.now() > pending.expires) {
-			this._deletion = null;
-			throw new Error('The code has expired. Send a new one.');
+		await deleteDoc(doc(db, USERS_COLLECTION, current.uid)).catch(() => undefined);
+
+		try {
+			await deleteUser(current);
+		} catch (error) {
+			throw new Error(authMessage(error));
 		}
 
-		if (pending.attempts >= MAX_CODE_ATTEMPTS) {
-			this._deletion = null;
-			throw new Error('Too many wrong attempts. Send a new code.');
-		}
-
-		if (code.trim() !== pending.code) {
-			pending.attempts++;
-			throw new Error('Wrong code. Try again.');
-		}
-
-		this._deletion = null;
-	}
-
-	/** Forgets the account profile and the session; callers clean up their own data first. */
-	deleteAccount() {
-		const current = this._user();
-
-		if (current) {
-			const rest = { ...this._accounts() };
-
-			delete rest[current.email];
-			writeStore(ACCOUNTS_KEY, rest);
-		}
-
-		this.signOut();
+		this._user.set(null);
 	}
 
 	private _validate(email: string, password: string): string {
@@ -164,29 +198,53 @@ export class AuthService {
 		return normalized;
 	}
 
-	private _accounts(): Record<string, User> {
-		return readStore<Record<string, User>>(ACCOUNTS_KEY, {});
+	/** Follows Firebase's session: the first answer marks the service ready. */
+	private async _listen(): Promise<void> {
+		try {
+			const [auth, { onAuthStateChanged }] = await Promise.all([this._firebase.auth(), import('firebase/auth')]);
+
+			await new Promise<void>((resolve) => {
+				onAuthStateChanged(auth, (firebaseUser) => {
+					void this._apply(firebaseUser).finally(() => {
+						this._ready.set(true);
+						resolve();
+					});
+				});
+			});
+		} catch {
+			// Offline or blocked: behave as signed out instead of hanging the whole app.
+			this._ready.set(true);
+		}
 	}
 
-	private _createProfile(name: string, email: string): User {
-		return {
-			id: createId('usr'),
-			name: titleCase(name) || 'New user',
+	private async _apply(firebaseUser: FirebaseUser | null): Promise<void> {
+		if (!firebaseUser) {
+			this._user.set(null);
+
+			return;
+		}
+
+		let profile: { name?: string; role?: string; bio?: string } = {};
+
+		try {
+			const [db, { doc, getDoc }] = await Promise.all([this._firebase.db(), import('firebase/firestore')]);
+			const snapshot = await getDoc(doc(db, USERS_COLLECTION, firebaseUser.uid));
+
+			profile = snapshot.data() ?? {};
+		} catch {
+			// The profile is optional (rules not published yet, or offline): the account still works.
+		}
+
+		const email = firebaseUser.email ?? '';
+
+		this._user.set({
+			id: firebaseUser.uid,
+			name: firebaseUser.displayName || profile.name || titleCase(email.split('@')[0] ?? '') || 'User',
 			email,
-			role: '',
-			bio: '',
-			createdAt: Date.now(),
-		};
-	}
-
-	private _start(user: User) {
-		this._user.set(user);
-		this._save(user);
-	}
-
-	private _save(user: User) {
-		writeStore(SESSION_KEY, user);
-		writeStore(ACCOUNTS_KEY, { ...this._accounts(), [user.email]: user });
+			role: profile.role ?? '',
+			bio: profile.bio ?? '',
+			createdAt: Date.parse(firebaseUser.metadata.creationTime ?? '') || Date.now(),
+		});
 	}
 }
 
@@ -199,9 +257,35 @@ export function initialsOf(name: string): string {
 }
 
 function titleCase(value: string): string {
-	return value.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase()).trim();
+	return value
+		.replace(/[._-]+/g, ' ')
+		.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase())
+		.trim();
 }
 
-function _latency(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, 450));
+/** Turns a Firebase error code into one of the texts that are translated in the interface. */
+function authMessage(error: unknown): string {
+	switch ((error as { code?: string }).code) {
+		case 'auth/invalid-email':
+			return 'Enter a valid email address.';
+		case 'auth/user-not-found':
+			return 'No user with this email. Check the address or create an account.';
+		case 'auth/wrong-password':
+		case 'auth/invalid-credential':
+			return 'Wrong email or password. If you have no account yet, create one.';
+		case 'auth/email-already-in-use':
+			return 'An account with this email already exists. Sign in instead.';
+		case 'auth/weak-password':
+			return 'Password must be at least 6 characters.';
+		case 'auth/too-many-requests':
+			return 'Too many attempts. Try again later.';
+		case 'auth/network-request-failed':
+			return 'No connection. Check your internet and try again.';
+		case 'auth/operation-not-allowed':
+			return 'Email sign-in is not enabled in Firebase yet.';
+		case 'auth/requires-recent-login':
+			return 'Please sign in again and repeat.';
+		default:
+			return 'Something went wrong. Try again.';
+	}
 }

@@ -1,17 +1,21 @@
 import { effect, inject, Service, signal, untracked } from '@angular/core';
 import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { AuthService } from '../auth/auth.service';
-import { createId, readStore, removeStore, writeStore } from '../storage/local-store';
-import { ProjectsService } from '../projects/projects.service';
+import { FirebaseService } from '../firebase/firebase.service';
+import { MESSAGES_COLLECTION, PROJECTS_COLLECTION, ProjectsService } from '../projects/projects.service';
+import { createId } from '../storage/local-store';
 import { ChatBlock, ChatMessage, ChatMode, ToolBlock } from './chat.interface';
 import { runMockAgent } from './mock-agent';
 
-const storageKey = (projectId: string) => `openunity.chat.${projectId}`;
-
-/** The conversation of the project that is currently open in the chat page. */
+/**
+ * The conversation of the project that is open in the chat page. Messages are read from Firestore
+ * when a project opens and a finished question and answer are written back as two documents in the
+ * project's `messages` sub-collection; the reply itself streams in memory only.
+ */
 @Service()
 export class ChatService {
 	private readonly _auth = inject(AuthService);
+	private readonly _firebase = inject(FirebaseService);
 	private readonly _projects = inject(ProjectsService);
 	private readonly _language = inject(LanguageService);
 	private readonly _translate = inject(TranslateService);
@@ -20,6 +24,8 @@ export class ChatService {
 
 	readonly messages = signal<ChatMessage[]>([]);
 	readonly busy = signal(false);
+	/** False while the saved messages of the opened project are being loaded. */
+	readonly ready = signal(false);
 
 	constructor() {
 		// Signing out (or switching account) leaves no conversation behind in memory.
@@ -29,6 +35,7 @@ export class ChatService {
 					this.stop();
 					this._projectId = '';
 					this.messages.set([]);
+					this.ready.set(false);
 				});
 			}
 		});
@@ -42,43 +49,39 @@ export class ChatService {
 
 		this.stop();
 		this._projectId = projectId;
-		// A reply that was cut off by a reload is shown as finished.
-		this.messages.set(
-			readStore<ChatMessage[]>(storageKey(projectId), []).map((message) => ({
-				...message,
-				streaming: false,
-			})),
-		);
+		this.messages.set([]);
+		this.ready.set(false);
+		void this._load(projectId);
 	}
 
 	async send(text: string, mode: ChatMode) {
 		const prompt = text.trim();
 		const project = this._projects.get(this._projectId);
 
-		if (!prompt || this.busy() || !project) {
+		if (!prompt || this.busy() || !this.ready() || !project) {
 			return;
 		}
 
+		const projectId = project.id;
+		const now = Date.now();
+		const question: ChatMessage = {
+			id: createId('msg'),
+			role: 'user',
+			blocks: [{ kind: 'text', text: prompt }],
+			createdAt: now,
+		};
 		const reply: ChatMessage = {
 			id: createId('msg'),
 			role: 'assistant',
 			blocks: [],
-			createdAt: Date.now(),
+			// One millisecond later, so the stored order is always question first.
+			createdAt: now + 1,
 			streaming: true,
 		};
 
-		this.messages.update((list) => [
-			...list,
-			{
-				id: createId('msg'),
-				role: 'user',
-				blocks: [{ kind: 'text', text: prompt }],
-				createdAt: Date.now(),
-			},
-			reply,
-		]);
+		this.messages.update((list) => [...list, question, reply]);
 		this.busy.set(true);
-		this._projects.touch(project.id);
+		this._projects.touch(projectId);
 
 		const abort = new AbortController();
 
@@ -146,7 +149,10 @@ export class ChatService {
 			);
 			this.busy.set(false);
 			this._abort = null;
-			this._save();
+
+			const finished = this.messages().filter((message) => message.id === question.id || message.id === reply.id);
+
+			await this._persist(projectId, finished);
 		}
 	}
 
@@ -155,10 +161,29 @@ export class ChatService {
 		this._abort?.abort();
 	}
 
-	clear() {
+	async clear() {
+		const projectId = this._projectId;
+
 		this.stop();
 		this.messages.set([]);
-		removeStore(storageKey(this._projectId));
+
+		if (!projectId) {
+			return;
+		}
+
+		try {
+			const [db, { collection, getDocs, writeBatch }] = await Promise.all([
+				this._firebase.db(),
+				import('firebase/firestore'),
+			]);
+			const stored = await getDocs(collection(db, PROJECTS_COLLECTION, projectId, MESSAGES_COLLECTION));
+			const batch = writeBatch(db);
+
+			stored.forEach((message) => batch.delete(message.ref));
+			await batch.commit();
+		} catch {
+			// The chat is already empty on screen; a failed cleanup is retried the next time.
+		}
 	}
 
 	private _patch(id: string, update: (blocks: ChatBlock[]) => ChatBlock[]) {
@@ -169,9 +194,56 @@ export class ChatService {
 		);
 	}
 
-	private _save() {
-		if (this._projectId) {
-			writeStore(storageKey(this._projectId), this.messages());
+	private async _load(projectId: string) {
+		let loaded: ChatMessage[] = [];
+
+		try {
+			const [db, { collection, getDocs, orderBy, query }] = await Promise.all([
+				this._firebase.db(),
+				import('firebase/firestore'),
+			]);
+			const snapshot = await getDocs(
+				query(collection(db, PROJECTS_COLLECTION, projectId, MESSAGES_COLLECTION), orderBy('createdAt')),
+			);
+
+			loaded = snapshot.docs.map((item) => {
+				const value = item.data();
+
+				return {
+					id: item.id,
+					role: value['role'] === 'user' ? 'user' : 'assistant',
+					blocks: (value['blocks'] as ChatBlock[] | undefined) ?? [],
+					createdAt: Number(value['createdAt'] ?? 0),
+					streaming: false,
+				};
+			});
+		} catch {
+			// Rules not published yet, or offline: the chat starts empty.
+		}
+
+		// The person may have opened another project while this one was loading.
+		if (this._projectId === projectId) {
+			this.messages.set(loaded);
+			this.ready.set(true);
+		}
+	}
+
+	private async _persist(projectId: string, messages: ChatMessage[]) {
+		try {
+			const [db, { doc, writeBatch }] = await Promise.all([this._firebase.db(), import('firebase/firestore')]);
+			const batch = writeBatch(db);
+
+			for (const message of messages) {
+				batch.set(doc(db, PROJECTS_COLLECTION, projectId, MESSAGES_COLLECTION, message.id), {
+					role: message.role,
+					blocks: message.blocks,
+					createdAt: message.createdAt,
+				});
+			}
+
+			await batch.commit();
+		} catch {
+			// The conversation stays on screen; it is saved again with the next message.
 		}
 	}
 }

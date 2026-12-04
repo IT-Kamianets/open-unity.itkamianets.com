@@ -1,5 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
-import { Component, inject, PLATFORM_ID, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../feature/auth/auth.service';
 import { companyProfile } from '../../feature/company/company.data';
@@ -31,9 +30,13 @@ export class AuthComponent {
 	protected readonly busy = signal(false);
 
 	constructor() {
-		if (isPlatformBrowser(inject(PLATFORM_ID)) && this._auth.signedIn()) {
-			void this._router.navigateByUrl(this._target());
-		}
+		// Someone who is already signed in (Firebase restores the session after the page opens) has no
+		// business on this page.
+		effect(() => {
+			if (this._auth.ready() && this._auth.signedIn()) {
+				untracked(() => void this._router.navigateByUrl(this._target()));
+			}
+		});
 	}
 
 	protected setMode(mode: AuthMode) {

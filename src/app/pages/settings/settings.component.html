@@ -100,6 +100,9 @@
 						@if (saved()) {
 							<span class="text-sm text-[var(--c-success)]" role="status">{{ 'Saved' | t }}</span>
 						}
+						@if (saveError()) {
+							<span class="text-sm text-[var(--c-secondary)]" role="alert">{{ 'Something went wrong. Try again.' | t }}</span>
+						}
 					</div>
 				</form>
 			}
@@ -171,16 +174,15 @@
 						@case ('confirm') {
 							<p class="mt-4 text-sm font-semibold text-[var(--c-text-strong)]">{{ 'Are you sure?' | t }}</p>
 							<p class="mt-1 text-sm text-[var(--c-text)]">
-								{{ 'We will send a 6-digit confirmation code to your email before the account is deleted.' | t }}
+								{{ 'To delete the account you will confirm it with your password. All your projects and chats are deleted too.' | t }}
 							</p>
 							<div class="mt-4 flex flex-wrap gap-2">
 								<button
-									class="theme-focus min-h-11 rounded-[var(--radius-btn)] bg-[var(--c-secondary)] px-5 text-sm font-semibold text-white hover:bg-[var(--c-secondary-hover)] disabled:opacity-60"
-									[disabled]="deleteBusy()"
-									(click)="sendCode()"
+									class="theme-focus min-h-11 rounded-[var(--radius-btn)] bg-[var(--c-secondary)] px-5 text-sm font-semibold text-white hover:bg-[var(--c-secondary-hover)]"
+									(click)="askPassword()"
 									type="button"
 								>
-									{{ (deleteBusy() ? 'Sending…' : 'Send code') | t }}
+									{{ 'Continue' | t }}
 								</button>
 								<button
 									class="theme-focus min-h-11 rounded-[var(--radius-btn)] px-5 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
@@ -191,33 +193,19 @@
 								</button>
 							</div>
 						}
-						@case ('code') {
+						@case ('password') {
 							<form class="mt-4 space-y-3" (submit)="deleteAccount($event)" novalidate>
-								<p class="text-sm text-[var(--c-text)]">
-									{{ 'Enter the 6-digit code sent to' | t }}
-									<strong class="font-semibold text-[var(--c-text-strong)]">{{ auth.user()?.email }}</strong>
-								</p>
-								<p
-									class="rounded-lg border border-dashed border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 py-2 text-xs text-[var(--c-text-muted)]"
-								>
-									{{ 'Demo mode: no email is sent. Your code is shown here instead:' | t }}
-									<span class="ml-1 font-mono text-sm font-semibold tracking-widest text-[var(--c-text-strong)]">{{
-										demoCode()
-									}}</span>
-								</p>
 								<div>
-									<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="delete-code">{{
-										'Confirmation code' | t
+									<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="delete-password">{{
+										'Confirm with your password' | t
 									}}</label>
 									<input
-										id="delete-code"
-										class="theme-focus min-h-12 w-full max-w-xs rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 font-mono text-lg tracking-[0.4em] text-[var(--c-text-strong)]"
-										inputmode="numeric"
-										autocomplete="one-time-code"
-										maxlength="6"
-										placeholder="000000"
-										[value]="deleteCode()"
-										(input)="deleteCode.set($any($event.target).value)"
+										id="delete-password"
+										class="theme-focus min-h-12 w-full max-w-xs rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 text-sm text-[var(--c-text-strong)]"
+										type="password"
+										autocomplete="current-password"
+										[value]="deletePassword()"
+										(input)="deletePassword.set($any($event.target).value)"
 									/>
 								</div>
 								@if (deleteError()) {
@@ -231,18 +219,10 @@
 								<div class="flex flex-wrap gap-2">
 									<button
 										class="theme-focus min-h-11 rounded-[var(--radius-btn)] bg-[var(--c-secondary)] px-5 text-sm font-semibold text-white hover:bg-[var(--c-secondary-hover)] disabled:opacity-50"
-										[disabled]="deleteCode().trim().length !== 6"
+										[disabled]="!deletePassword() || deleteBusy()"
 										type="submit"
 									>
-										{{ 'Delete account permanently' | t }}
-									</button>
-									<button
-										class="theme-focus min-h-11 rounded-[var(--radius-btn)] border border-[var(--c-border)] px-5 text-sm font-medium text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)] disabled:opacity-60"
-										[disabled]="deleteBusy()"
-										(click)="sendCode()"
-										type="button"
-									>
-										{{ 'Resend code' | t }}
+										{{ (deleteBusy() ? 'Please wait…' : 'Delete account permanently') | t }}
 									</button>
 									<button
 										class="theme-focus min-h-11 rounded-[var(--radius-btn)] px-5 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"

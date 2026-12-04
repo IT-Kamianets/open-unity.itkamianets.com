@@ -47,7 +47,7 @@ export class HowItWorksComponent {
 		},
 		{
 			q: 'Where are my projects stored?',
-			a: 'In this demo version, in your browser: accounts, projects and conversations are saved locally until the backend is connected.',
+			a: 'In your OpenUnity account in the cloud, so they follow you to every device where you sign in. Only you can open them.',
 		},
 		{
 			q: 'Which languages are supported?',

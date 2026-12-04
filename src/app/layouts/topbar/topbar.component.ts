@@ -21,8 +21,9 @@ export class TopbarComponent {
 
 	protected readonly mode = computed(() => this._themeService.mode() ?? 'light');
 	protected readonly company = companyProfile;
-	// Set after the first browser render, so the prerendered HTML (always signed out) hydrates cleanly.
-	protected readonly signedIn = signal(false);
+	// True only after the first browser render, so the prerendered HTML (always signed out) hydrates cleanly.
+	private readonly _rendered = signal(false);
+	protected readonly signedIn = computed(() => this._rendered() && this._auth.signedIn());
 	protected readonly toggleLabel = computed(() => {
 		this._languageService.language();
 
@@ -32,7 +33,7 @@ export class TopbarComponent {
 	});
 
 	constructor() {
-		afterNextRender(() => this.signedIn.set(this._auth.signedIn()));
+		afterNextRender(() => this._rendered.set(true));
 	}
 
 	protected toggleMode() {

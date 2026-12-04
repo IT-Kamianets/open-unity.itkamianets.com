@@ -1,10 +1,12 @@
 import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
+import type { Firestore } from 'firebase/firestore';
 import { AuthService } from '../auth/auth.service';
-import { createId, readStore, removeStore, writeStore } from '../storage/local-store';
+import { FirebaseService } from '../firebase/firebase.service';
+import { createId } from '../storage/local-store';
 
 export interface Project {
 	id: string;
-	/** The user who created the project; only that user ever sees it. */
+	/** The user who created the project (their Firebase uid); only that user can read it. */
 	ownerId: string;
 	name: string;
 	description: string;
@@ -16,18 +18,28 @@ export interface Project {
 
 export type ProjectDraft = Pick<Project, 'name' | 'description' | 'repo'>;
 
-const storageKey = (userId: string) => `openunity.projects.${userId}`;
+/** Firestore collection of OpenUnity projects; the chat lives in its `messages` sub-collection. */
+export const PROJECTS_COLLECTION = 'openunity_projects';
+export const MESSAGES_COLLECTION = 'messages';
+
+type FirestoreModule = typeof import('firebase/firestore');
 
 /**
- * The signed-in user's projects, kept in localStorage until a backend exists. Every user has their
- * own storage key, and `projects()` additionally filters by `ownerId`, so one user can never see
- * or open another user's project, even on a shared browser.
+ * The signed-in user's projects in Firestore. A live listener keeps the list up to date (also
+ * between several open tabs or devices), and every change is shown at once and written in the
+ * background. The query only asks for the user's own projects and the Firestore rules refuse
+ * everything else, so nobody can read or change another user's project.
  */
 @Service()
 export class ProjectsService {
 	private readonly _auth = inject(AuthService);
+	private readonly _firebase = inject(FirebaseService);
 	private readonly _all = signal<Project[]>([]);
-	private _loadedFor = '';
+	private _followed = '';
+	private _stop?: () => void;
+
+	/** True once the first answer from Firestore has arrived (before that the list is just empty). */
+	readonly loaded = signal(false);
 
 	/** Only the current user's projects: pinned first, then newest activity first. */
 	readonly projects = computed(() => {
@@ -39,52 +51,12 @@ export class ProjectsService {
 	});
 
 	constructor() {
-		// Nothing of the previous user stays in memory after signing out or switching accounts.
+		// Follows sign-in, sign-out and account switches: nothing of the previous user stays loaded.
 		effect(() => {
 			const userId = this._auth.user()?.id ?? '';
 
-			untracked(() => {
-				if (userId !== this._loadedFor) {
-					this._all.set([]);
-					this._loadedFor = '';
-				}
-			});
+			untracked(() => void this._follow(userId));
 		});
-	}
-
-	/** Loads the current user's projects (and a sample project for a brand-new account). */
-	load() {
-		const user = this._auth.user();
-
-		if (!user || this._loadedFor === user.id) {
-			return;
-		}
-
-		this._loadedFor = user.id;
-
-		const stored = readStore<Partial<Project>[] | null>(storageKey(user.id), null);
-
-		if (stored) {
-			this._all.set(
-				stored.map((project) => ({
-					id: project.id ?? createId('prj'),
-					ownerId: user.id,
-					name: project.name ?? 'untitled-project',
-					description: project.description ?? '',
-					repo: project.repo ?? '',
-					pinned: project.pinned ?? false,
-					createdAt: project.createdAt ?? Date.now(),
-					updatedAt: project.updatedAt ?? Date.now(),
-				})),
-			);
-		} else {
-			this._all.set([]);
-			this.create({
-				name: 'my-first-project',
-				description: 'A sample project. Open it and ask the agent anything.',
-				repo: '',
-			});
-		}
 	}
 
 	get(id: string): Project | undefined {
@@ -92,11 +64,10 @@ export class ProjectsService {
 	}
 
 	create(draft: ProjectDraft): Project {
-		const user = this._auth.user();
 		const now = Date.now();
 		const project: Project = {
 			id: createId('prj'),
-			ownerId: user?.id ?? '',
+			ownerId: this._auth.user()?.id ?? '',
 			name: draft.name.trim() || 'untitled-project',
 			description: draft.description.trim(),
 			repo: draft.repo.trim(),
@@ -105,29 +76,68 @@ export class ProjectsService {
 			updatedAt: now,
 		};
 
-		this._set([...this._all(), project]);
+		this._all.update((list) => [...list, project]);
+		this._write(async (db, { doc, setDoc }) => {
+			await setDoc(doc(db, PROJECTS_COLLECTION, project.id), data(project));
+		});
 
 		return project;
 	}
 
 	update(id: string, patch: Partial<ProjectDraft>) {
-		this._change(id, (project) => ({
-			...project,
-			name: patch.name?.trim() || project.name,
-			description: patch.description?.trim() ?? project.description,
-			repo: patch.repo?.trim() ?? project.repo,
+		const current = this.get(id);
+
+		if (!current) {
+			return;
+		}
+
+		const next: Project = {
+			...current,
+			name: patch.name?.trim() || current.name,
+			description: patch.description?.trim() ?? current.description,
+			repo: patch.repo?.trim() ?? current.repo,
 			updatedAt: Date.now(),
-		}));
+		};
+
+		this._replace(next);
+		this._write(async (db, { doc, updateDoc }) => {
+			await updateDoc(doc(db, PROJECTS_COLLECTION, id), {
+				name: next.name,
+				description: next.description,
+				repo: next.repo,
+				updatedAt: next.updatedAt,
+			});
+		});
 	}
 
 	/** Pinning keeps a project at the top of the list; it does not count as activity. */
 	togglePin(id: string) {
-		this._change(id, (project) => ({ ...project, pinned: !project.pinned }));
+		const current = this.get(id);
+
+		if (!current) {
+			return;
+		}
+
+		this._replace({ ...current, pinned: !current.pinned });
+		this._write(async (db, { doc, updateDoc }) => {
+			await updateDoc(doc(db, PROJECTS_COLLECTION, id), { pinned: !current.pinned });
+		});
 	}
 
 	/** Marks a project as just used so it floats up in the list. */
 	touch(id: string) {
-		this._change(id, (project) => ({ ...project, updatedAt: Date.now() }));
+		const current = this.get(id);
+
+		if (!current) {
+			return;
+		}
+
+		const updatedAt = Date.now();
+
+		this._replace({ ...current, updatedAt });
+		this._write(async (db, { doc, updateDoc }) => {
+			await updateDoc(doc(db, PROJECTS_COLLECTION, id), { updatedAt });
+		});
 	}
 
 	remove(id: string) {
@@ -135,47 +145,104 @@ export class ProjectsService {
 			return;
 		}
 
-		this._set(this._all().filter((project) => project.id !== id));
-		removeStore(`openunity.chat.${id}`);
+		this._all.update((list) => list.filter((project) => project.id !== id));
+		this._write(async (db, firestore) => {
+			await this._deleteRemote(db, firestore, id);
+		});
 	}
 
 	/** Deletes every project and chat of the current user (used when the account is deleted). */
-	removeAll() {
-		for (const project of this.projects()) {
-			removeStore(`openunity.chat.${project.id}`);
-		}
+	async removeAll(): Promise<void> {
+		const [db, firestore] = await Promise.all([this._firebase.db(), import('firebase/firestore')]);
 
-		const user = this._auth.user();
-
-		if (user) {
-			removeStore(storageKey(user.id));
-		}
-
+		await Promise.all(this.projects().map((project) => this._deleteRemote(db, firestore, project.id)));
 		this._all.set([]);
-		this._loadedFor = '';
 	}
 
-	/** Changes one of the current user's projects; other users' projects are never touched. */
-	private _change(id: string, change: (project: Project) => Project) {
-		const userId = this._auth.user()?.id;
-
-		this._set(
-			this._all().map((project) =>
-				project.id === id && project.ownerId === userId ? change(project) : project,
-			),
-		);
+	private _replace(project: Project) {
+		this._all.update((list) => list.map((item) => (item.id === project.id ? project : item)));
 	}
 
-	private _set(projects: Project[]) {
-		this._all.set(projects);
+	/** Runs a write in the background; if it fails, the live listener brings back the real state. */
+	private _write(work: (db: Firestore, firestore: FirestoreModule) => Promise<void>) {
+		void Promise.all([this._firebase.db(), import('firebase/firestore')])
+			.then(([db, firestore]) => work(db, firestore))
+			.catch(() => undefined);
+	}
 
-		const user = this._auth.user();
+	/** The chat messages go first: the rules check the project's owner while the project exists. */
+	private async _deleteRemote(db: Firestore, { collection, doc, getDocs, writeBatch }: FirestoreModule, id: string) {
+		const messages = await getDocs(collection(db, PROJECTS_COLLECTION, id, MESSAGES_COLLECTION));
+		const batch = writeBatch(db);
 
-		if (user) {
-			writeStore(
-				storageKey(user.id),
-				projects.filter((project) => project.ownerId === user.id),
+		messages.forEach((message) => batch.delete(message.ref));
+		batch.delete(doc(db, PROJECTS_COLLECTION, id));
+		await batch.commit();
+	}
+
+	private async _follow(userId: string) {
+		if (userId === this._followed) {
+			return;
+		}
+
+		this._stop?.();
+		this._stop = undefined;
+		this._followed = userId;
+		this._all.set([]);
+		this.loaded.set(false);
+
+		if (!userId) {
+			return;
+		}
+
+		try {
+			const [db, { collection, onSnapshot, query, where }] = await Promise.all([
+				this._firebase.db(),
+				import('firebase/firestore'),
+			]);
+
+			if (this._followed !== userId) {
+				return;
+			}
+
+			this._stop = onSnapshot(
+				query(collection(db, PROJECTS_COLLECTION), where('ownerId', '==', userId)),
+				(snapshot) => {
+					this._all.set(
+						snapshot.docs.map((item) => {
+							const value = item.data();
+
+							return {
+								id: item.id,
+								ownerId: String(value['ownerId'] ?? ''),
+								name: String(value['name'] ?? ''),
+								description: String(value['description'] ?? ''),
+								repo: String(value['repo'] ?? ''),
+								pinned: value['pinned'] === true,
+								createdAt: Number(value['createdAt'] ?? 0),
+								updatedAt: Number(value['updatedAt'] ?? 0),
+							};
+						}),
+					);
+					this.loaded.set(true);
+				},
+				// Rules not published yet, or offline: show an empty list instead of waiting forever.
+				() => this.loaded.set(true),
 			);
+		} catch {
+			this.loaded.set(true);
 		}
 	}
+}
+
+function data(project: Project) {
+	return {
+		ownerId: project.ownerId,
+		name: project.name,
+		description: project.description,
+		repo: project.repo,
+		pinned: project.pinned,
+		createdAt: project.createdAt,
+		updatedAt: project.updatedAt,
+	};
 }

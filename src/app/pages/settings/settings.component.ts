@@ -32,13 +32,12 @@ export class SettingsComponent {
 	protected readonly role = signal(this.auth.user()?.role ?? '');
 	protected readonly bio = signal(this.auth.user()?.bio ?? '');
 	protected readonly saved = signal(false);
-	/** Account deletion: idle -> confirm (are you sure?) -> code (enter the emailed code). */
-	protected readonly deleteStep = signal<'idle' | 'confirm' | 'code'>('idle');
-	protected readonly deleteCode = signal('');
+	protected readonly saveError = signal(false);
+	/** Account deletion: idle -> confirm (are you sure?) -> password (prove it is you). */
+	protected readonly deleteStep = signal<'idle' | 'confirm' | 'password'>('idle');
+	protected readonly deletePassword = signal('');
 	protected readonly deleteError = signal('');
 	protected readonly deleteBusy = signal(false);
-	/** Demo only: the code is shown on the page because no email can be sent yet. */
-	protected readonly demoCode = signal('');
 	protected readonly mode = computed(() => this._theme.mode() ?? 'dark');
 	protected readonly joined = computed(() => {
 		const createdAt = this.auth.user()?.createdAt;
@@ -52,11 +51,17 @@ export class SettingsComponent {
 			: '';
 	});
 
-	protected saveProfile(event: Event) {
+	protected async saveProfile(event: Event) {
 		event.preventDefault();
-		this.auth.updateProfile({ name: this.name(), role: this.role(), bio: this.bio() });
-		this.saved.set(true);
-		setTimeout(() => this.saved.set(false), 2000);
+		this.saveError.set(false);
+
+		try {
+			await this.auth.updateProfile({ name: this.name(), role: this.role(), bio: this.bio() });
+			this.saved.set(true);
+			setTimeout(() => this.saved.set(false), 2000);
+		} catch {
+			this.saveError.set(true);
+		}
 	}
 
 	protected setMode(mode: 'light' | 'dark') {
@@ -72,47 +77,41 @@ export class SettingsComponent {
 		this.deleteError.set('');
 	}
 
-	protected cancelDelete() {
-		this.deleteStep.set('idle');
-		this.deleteCode.set('');
+	protected askPassword() {
+		this.deleteStep.set('password');
+		this.deletePassword.set('');
 		this.deleteError.set('');
-		this.demoCode.set('');
 	}
 
-	/** Sends (or re-sends) the confirmation code. */
-	protected async sendCode() {
+	protected cancelDelete() {
+		this.deleteStep.set('idle');
+		this.deletePassword.set('');
+		this.deleteError.set('');
+	}
+
+	/**
+	 * Re-checks the password (Firebase requires a fresh sign-in for this), removes the projects and
+	 * chats while the person is still signed in, and only then deletes the account itself.
+	 */
+	protected async deleteAccount(event: Event) {
+		event.preventDefault();
+
+		if (!this.deletePassword() || this.deleteBusy()) {
+			return;
+		}
+
 		this.deleteBusy.set(true);
 		this.deleteError.set('');
 
 		try {
-			this.demoCode.set(await this.auth.requestDeletionCode());
-			this.deleteCode.set('');
-			this.deleteStep.set('code');
+			await this.auth.confirmPassword(this.deletePassword());
+			await this._projects.removeAll();
+			await this.auth.deleteAccount();
+			await this._router.navigateByUrl('/');
+		} catch (error) {
+			this.deleteError.set(error instanceof Error ? error.message : 'Something went wrong. Try again.');
 		} finally {
 			this.deleteBusy.set(false);
 		}
-	}
-
-	protected async deleteAccount(event: Event) {
-		event.preventDefault();
-
-		if (!/^\d{6}$/.test(this.deleteCode().trim())) {
-			this.deleteError.set('Enter the 6-digit code.');
-
-			return;
-		}
-
-		try {
-			this.auth.verifyDeletionCode(this.deleteCode());
-		} catch (error) {
-			this.deleteError.set(error instanceof Error ? error.message : 'Wrong code. Try again.');
-
-			return;
-		}
-
-		this._projects.load();
-		this._projects.removeAll();
-		this.auth.deleteAccount();
-		await this._router.navigateByUrl('/');
 	}
 }

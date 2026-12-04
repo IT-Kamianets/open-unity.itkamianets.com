@@ -1,0 +1,198 @@
+rules_version = '2';
+
+// Firestore rules of project vroom-8ef42, shared by VRoom, Assetra and OpenUnity. This is the full published
+// set: keep the VRoom `interiors` block when changing it, and publish the whole file in
+// Firebase console → Firestore Database → Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // VRoom: user interiors with floors and spaces.
+    match /interiors/{interiorId} {
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid;
+      allow read, update, delete: if request.auth != null
+        && resource.data.ownerId == request.auth.uid;
+
+      match /floors/{floorId}/spaces/{spaceId} {
+        allow read, write: if request.auth != null
+          && get(/databases/$(database)/documents/interiors/$(interiorId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // Assetra below.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsNew() {
+      return signedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    function ownsExisting() {
+      return signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // '' (no collection) or one of the signed-in author's collections.
+    function ownCollection(id) {
+      return id == '' || get(/databases/$(database)/documents/collections/$(id)).data.uid == request.auth.uid;
+    }
+
+    function text(field, max) {
+      return request.resource.data[field] is string && request.resource.data[field].size() <= max;
+    }
+
+    // Models users upload from their profile (/account → "Мої моделі").
+    match /models/{modelId} {
+      allow read: if true;
+
+      allow create: if ownsNew()
+        && text('title', 120) && request.resource.data.title.size() > 0
+        && text('description', 2000)
+        && text('collectionId', 40) && ownCollection(request.resource.data.collectionId)
+        && request.resource.data.modelUrl is string
+        && request.resource.data.modelUrl.matches('https://cdn-it[.]webart[.]work/assetka/.*')
+        && (!('textureVariants' in request.resource.data)
+          || (request.resource.data.textureVariants is list && request.resource.data.textureVariants.size() <= 12));
+
+      // Owners may only move a model between their collections, change its preview picture or its colour choices.
+      allow update: if ownsExisting()
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['collectionId'])
+            && text('collectionId', 40) && ownCollection(request.resource.data.collectionId)
+          )
+          || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['imageUrl', 'imageFileId'])
+            && request.resource.data.imageUrl is string
+            && request.resource.data.imageUrl.matches('https://cdn-it[.]webart[.]work/assetka/.*')
+            && text('imageFileId', 100)
+          )
+          || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['textureVariants'])
+            && request.resource.data.textureVariants is list
+            && request.resource.data.textureVariants.size() <= 12
+          )
+        );
+
+      allow delete: if ownsExisting();
+    }
+
+    // Same list as environment.adminEmails; keep both in sync.
+    function isAdmin() {
+      return signedIn() && request.auth.token.email in ['alina.siruk26@gmail.com', 'ceo@webart.work', 'kristinaolefirenko5@gmail.com', 'crackeraki@gmail.com'];
+    }
+
+    // Catalog assets published from /admin; the document id is the slug. Each admin edits only their own.
+    match /assets/{slug} {
+      allow read: if true;
+
+      allow create: if isAdmin() && ownsNew()
+        && request.resource.data.slug == slug
+        && text('title', 200) && request.resource.data.title.size() > 0;
+
+      allow update: if isAdmin() && ownsExisting() && ownsNew()
+        && request.resource.data.slug == slug
+        && text('title', 200) && request.resource.data.title.size() > 0;
+
+      allow delete: if isAdmin() && ownsExisting();
+    }
+
+    // Authors' collections (/account → "Мої колекції", public at /collections).
+    match /collections/{collectionId} {
+      allow read: if true;
+
+      allow create: if ownsNew()
+        && text('title', 80) && request.resource.data.title.size() > 0
+        && text('description', 1000);
+
+      // The owner may edit text and the cover; uid and createdAt stay as they were.
+      allow update: if ownsExisting()
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && text('title', 80) && request.resource.data.title.size() > 0
+        && text('description', 1000);
+
+      allow delete: if ownsExisting();
+    }
+
+    // Game projects and their placeholders (the models a game declares in its assetra.json).
+    // Written only through /api/assetra/project of it.webart.work (Admin SDK, which bypasses these
+    // rules): Unity syncs the placeholder list, Assetra fills a placeholder with a model. The site
+    // may read its own projects.
+    match /projects/{slug} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+
+      match /placeholders/{placeholderId} {
+        allow read: if signedIn()
+          && get(/databases/$(database)/documents/projects/$(slug)).data.uid == request.auth.uid;
+        allow write: if false;
+      }
+    }
+
+    // One-time codes of the desktop app sign-in (server/assetra of it.webart.work). Written and read
+    // only by the API through the Admin SDK; the site never touches them.
+    match /desktopCodes/{codeHash} {
+      allow read, write: if false;
+    }
+
+    // Public profile of a signed-in user (/account). The document id is the user's uid and it holds
+    // no email. Anyone may read it; only its owner writes it.
+    match /profiles/{uid} {
+      allow read: if true;
+
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.matches('^[a-z0-9_]{3,20}$')
+        && text('name', 60)
+        && text('bio', 280)
+        && text('role', 20)
+        && text('city', 60)
+        && text('portfolio', 300)
+        && text('instagram', 300)
+        && text('behance', 300)
+        && text('artstation', 300);
+
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Nickname registry: the id is the lowercase nickname, so a nickname can be claimed only once.
+    // Creating over an existing id counts as an update, which is not allowed.
+    match /nicknames/{nickname} {
+      allow read: if true;
+
+      allow create: if signedIn()
+        && nickname.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid']);
+
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // OpenUnity (web app of the same Firebase project). Everything it stores starts with
+    // `openunity_`, so it never touches the data of VRoom or Assetra.
+    match /openunity_users/{userId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // A project belongs to one user (ownerId = their uid) and nobody else can read or change it.
+    match /openunity_projects/{projectId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
+        && text('name', 120) && request.resource.data.name.size() > 0
+        && text('description', 2000)
+        && text('repo', 300);
+
+      allow read, delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+
+      // The conversation of the project: only the project's owner reads and writes it.
+      match /messages/{messageId} {
+        allow read, write: if signedIn()
+          && get(/databases/$(database)/documents/openunity_projects/$(projectId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+  }
+}

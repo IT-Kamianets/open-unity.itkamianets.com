@@ -21,7 +21,7 @@ export class SignOutService {
 	/** `out` returns to the website, `switch` goes straight to the sign-in form. */
 	async confirm(action: 'out' | 'switch') {
 		this.open.set(false);
-		this._auth.signOut();
+		await this._auth.signOut();
 		await this._router.navigateByUrl(action === 'out' ? '/' : '/auth');
 	}
 }

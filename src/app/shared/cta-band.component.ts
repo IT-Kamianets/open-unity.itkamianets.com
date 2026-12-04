@@ -1,4 +1,4 @@
-import { afterNextRender, Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../feature/auth/auth.service';
 import { TPipe } from '../feature/i18n/t.pipe';
@@ -42,12 +42,12 @@ import { TPipe } from '../feature/i18n/t.pipe';
 	`,
 })
 export class CtaBandComponent {
-	// Set after the first browser render, so the prerendered public pages (always signed out) hydrate cleanly.
-	protected readonly signedIn = signal(false);
+	// True only after the first browser render, so the prerendered public pages hydrate cleanly.
+	private readonly _rendered = signal(false);
+	private readonly _auth = inject(AuthService);
+	protected readonly signedIn = computed(() => this._rendered() && this._auth.signedIn());
 
 	constructor() {
-		const auth = inject(AuthService);
-
-		afterNextRender(() => this.signedIn.set(auth.signedIn()));
+		afterNextRender(() => this._rendered.set(true));
 	}
 }

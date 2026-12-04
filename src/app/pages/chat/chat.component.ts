@@ -8,6 +8,7 @@ import {
 	OnDestroy,
 	PLATFORM_ID,
 	signal,
+	untracked,
 	viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -51,21 +52,27 @@ export class ChatComponent implements OnDestroy {
 	protected readonly parse = parseRich;
 
 	constructor() {
-		this._projects.load();
+		let openedId = '';
 
 		effect(() => {
 			const id = this._params()?.get('id') ?? '';
 
-			if (!id) {
+			// Until Firestore has answered, the list is just empty and the project may still exist.
+			if (!id || !this._projects.loaded()) {
 				return;
 			}
 
-			if (this._projects.get(id)) {
-				this.chat.open(id);
-				this.draft.set('');
-			} else {
-				void this._router.navigateByUrl('/app/projects');
-			}
+			const exists = this._projects.get(id) !== undefined;
+
+			untracked(() => {
+				if (!exists) {
+					void this._router.navigateByUrl('/app/projects');
+				} else if (id !== openedId) {
+					openedId = id;
+					this.chat.open(id);
+					this.draft.set('');
+				}
+			});
 		});
 
 		// Keep the newest output in view while the agent is working.

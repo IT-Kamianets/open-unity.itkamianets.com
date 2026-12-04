@@ -27,6 +27,8 @@ export class ProjectsComponent {
 	protected readonly draftRepo = signal('');
 	protected readonly confirmDelete = signal('');
 	protected readonly formOpen = computed(() => this.creating() || this.editingId() !== '');
+	/** Before Firestore answers, an empty list must not claim that there are no projects. */
+	protected readonly loaded = this._projects.loaded;
 	protected readonly total = computed(() => this._projects.projects().length);
 	protected readonly visible = computed(() => {
 		const query = this.query().trim().toLowerCase();
@@ -57,9 +59,6 @@ export class ProjectsComponent {
 		];
 	});
 
-	constructor() {
-		this._projects.load();
-	}
 
 	protected openCreate() {
 		this.closeForm();

@@ -7,23 +7,34 @@ Built on the [`ngx-default`](https://github.com/WebArtWork/ngx-default) template
 
 | Route               | Page                                      | Rendering   |
 | ------------------- | ----------------------------------------- | ----------- |
-| `/`                 | Landing page (website only)               | Prerendered |
-| `/auth`             | Sign in / Sign up                         | Prerendered |
-| `/app/projects`     | Projects list, search, create, delete     | Browser     |
+| `/`                 | Door: signed in -> projects, else sign-in | Prerendered |
+| `/auth`             | Sign in / Sign up (animated 3D room)      | Prerendered |
+| `/welcome`          | Landing page (website only)               | Prerendered |
+| `/features`, `/how-it-works`, `/open-source` | Website pages (also under `/app`) | Prerendered |
+| `/app/projects`     | Projects list, search, create, edit, pin  | Browser     |
 | `/app/projects/:id` | Agent chat (tool steps, diffs, plan/edit) | Browser     |
 | `/app/settings`     | Profile, appearance, account              | Browser     |
 
 `/app/**` is protected by `authGuard`. Layouts: `layouts/site` (topbar + footer) and
-`layouts/workspace` (sidebar).
+`layouts/workspace` (sidebar). Languages: Ukrainian and English.
 
-## Demo mode (no backend yet)
+## Firebase
 
-- **Auth** (`feature/auth/auth.service.ts`): accounts are profiles in `localStorage`; passwords are
-  validated but never stored. Replace `signIn` / `signUp` with API calls.
-- **Projects** (`feature/projects/projects.service.ts`) and **chats** (`feature/chat/chat.service.ts`)
-  are stored in `localStorage` per user.
-- **Agent** (`feature/chat/mock-agent.ts`): a scripted `AsyncGenerator<AgentEvent>`. Write another
-  generator with the same signature to connect a real agent.
+OpenUnity is a **web app inside the shared Firebase project `vroom-8ef42`**, next to VRoom and
+Assetra, so the same people can sign in everywhere. The config is in
+`src/environments/environment.prod.ts` (public values).
+
+- **Auth** (`feature/auth/auth.service.ts`): Firebase Authentication with email and password.
+  Enable "Email/Password" in the console and add the site domain to _Authentication -> Settings ->
+  Authorized domains_.
+- **Data** (`feature/projects`, `feature/chat`): Firestore collections `openunity_users`,
+  `openunity_projects` and `openunity_projects/{id}/messages`. Everything starts with `openunity_`.
+- **Rules**: all apps share one rules file. `firebase/firestore.rules` holds the **complete**
+  merged set (VRoom + Assetra + OpenUnity); paste it whole into _Firestore Database -> Rules_ and
+  publish. Until then OpenUnity cannot read or write data.
+- **Agent** (`feature/chat/mock-agent.ts`): still a scripted `AsyncGenerator<AgentEvent>`. Write
+  another generator with the same signature to connect a real agent.
+- Deleting an account asks for the password again (Firebase requires a fresh sign-in).
 
 ## Commands
 

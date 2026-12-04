@@ -195,14 +195,16 @@
 			</ul>
 		</section>
 	} @empty {
-		<p
-			class="mt-6 rounded-2xl border border-dashed border-[var(--c-border)] p-10 text-center text-sm text-[var(--c-text)]"
-		>
-			@if (total() === 0) {
-				{{ 'You have no projects yet. Create the first one to start a conversation with the agent.' | t }}
-			} @else {
-				{{ 'No projects match your search.' | t }}
-			}
-		</p>
+		@if (loaded()) {
+			<p
+				class="mt-6 rounded-2xl border border-dashed border-[var(--c-border)] p-10 text-center text-sm text-[var(--c-text)]"
+			>
+				@if (total() === 0) {
+					{{ 'You have no projects yet. Create the first one to start a conversation with the agent.' | t }}
+				} @else {
+					{{ 'No projects match your search.' | t }}
+				}
+			</p>
+		}
 	}
 </div>

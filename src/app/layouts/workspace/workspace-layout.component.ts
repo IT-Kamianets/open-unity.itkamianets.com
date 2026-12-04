@@ -47,9 +47,6 @@ export class WorkspaceLayoutComponent {
 
 	private readonly _projects = inject(ProjectsService);
 
-	constructor() {
-		this._projects.load();
-	}
 
 	protected toggleTheme() {
 		this._theme.setMode(this.dark() ? 'light' : 'dark');
