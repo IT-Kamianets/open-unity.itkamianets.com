@@ -1,28 +1,29 @@
 import { defineConfig } from '@capawesome/capacitor-electron/config';
 
+// The default policy of @capawesome/capacitor-electron, plus plain http/ws to
+// this machine (127.0.0.1 and localhost), where Ollama runs.
+const LOCAL = 'http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*';
+
 export default defineConfig({
   window: {
     width: 1200,
     height: 800,
+    minWidth: 400,
+    minHeight: 600,
   },
-  // A splash screen is shown automatically while the app boots when a splash
-  // file exists (`assets/splash.html` or `assets/splash.png`). Uncomment to
-  // customize it:
-  // splashScreen: {
-  //   path: 'assets/splash.html',
-  //   width: 400,
-  //   height: 300,
-  //   backgroundColor: '#ffffff',
-  //   minimumDurationMs: 0,
-  // },
-  // Per-plugin config overrides. Merged over the `plugins` section of the
-  // Capacitor config (this section wins per key) — the Electron equivalent of
-  // Android string resources / iOS Info.plist plugin settings. Being
-  // TypeScript, values can be computed, e.g. a live-update channel derived
-  // from the app version (`import packageJson from './package.json'`):
-  // plugins: {
-  //   LiveUpdate: {
-  //     defaultChannel: `production-${packageJson.version}`,
-  //   },
-  // },
+  csp: {
+    policy: [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      "media-src 'self' blob:",
+      `connect-src 'self' https: wss: ${LOCAL}`,
+      "object-src 'none'",
+      "frame-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join('; '),
+  },
 });
