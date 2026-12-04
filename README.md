@@ -54,3 +54,22 @@ npm run build      # prerendered site in dist/app/browser
 
 Deploys to GitHub Pages through `.github/workflows` (domain in `CNAME`). Deep links such as
 `/app/projects/:id` work through the prerendered `404.html` fallback.
+
+## Desktop (Electron)
+
+The desktop app uses [`@capawesome/capacitor-electron`](https://capawesome.io/docs/sdks/capacitor/electron/);
+the platform project lives in `electron/`.
+
+```powershell
+npm run electron:install     # once, installs electron/ dependencies
+npm run electron:dev         # ng serve + Electron with live reload
+npm run electron:run         # production build in Electron
+npm run electron:pack        # installer for the current OS in electron/dist
+npm run electron:pack:win    # also :mac and :linux (mac builds need macOS)
+```
+
+Releases and auto-update: bump `version` in `electron/package.json`, commit, then push a matching
+tag (`git tag v1.0.1`, `git push origin v1.0.1`). `.github/workflows/electron-release.yml` builds
+Windows (NSIS), macOS (dmg + zip) and Linux (AppImage + deb) and uploads them to the GitHub release.
+Installed apps check that release on start and every 4 hours, download the update and install it on
+quit. macOS auto-update only works for signed builds (see the secrets in the workflow).

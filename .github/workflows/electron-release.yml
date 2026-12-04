@@ -1,0 +1,56 @@
+name: Electron release
+
+# Bump "version" in electron/package.json, then push a matching tag:
+#   git tag v1.0.1 && git push origin v1.0.1
+# Each OS builds its installers and uploads them, with the latest*.yml update
+# metadata, to the GitHub release for that tag. Installed apps auto-update from it.
+on:
+    push:
+        tags:
+            - 'v*'
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+jobs:
+    release:
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [windows-latest, macos-latest, ubuntu-latest]
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+                  cache-dependency-path: |
+                      package-lock.json
+                      electron/package-lock.json
+
+            - name: Check tag matches electron/package.json version
+              if: startsWith(github.ref, 'refs/tags/v')
+              shell: bash
+              run: |
+                  version="$(node -p "require('./electron/package.json').version")"
+                  if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+                    echo "Tag $GITHUB_REF_NAME does not match electron/package.json version $version"
+                    exit 1
+                  fi
+
+            - run: npm ci
+            - run: npm run electron:install
+
+            - name: Build and publish
+              run: npm run electron:release
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  # macOS signing and notarization (optional, needed for macOS auto-update):
+                  # CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+                  # CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+                  # APPLE_ID: ${{ secrets.APPLE_ID }}
+                  # APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+                  # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
