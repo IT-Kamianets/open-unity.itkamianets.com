@@ -14,6 +14,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@wawjs/ngx-translate';
+import { AgentSettingsService } from '../../feature/agent/agent-settings.service';
 import { ChatMode, ToolBlock } from '../../feature/chat/chat.interface';
 import { parseRich } from '../../feature/chat/chat-format';
 import { ChatService } from '../../feature/chat/chat.service';
@@ -34,6 +35,7 @@ export class ChatComponent implements OnDestroy {
 	private readonly _params = toSignal(inject(ActivatedRoute).paramMap);
 
 	protected readonly chat = inject(ChatService);
+	protected readonly agent = inject(AgentSettingsService);
 	protected readonly draft = signal('');
 	protected readonly mode = signal<ChatMode>('edit');
 	protected readonly copied = signal('');

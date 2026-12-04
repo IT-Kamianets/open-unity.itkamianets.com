@@ -4,8 +4,10 @@ import { AuthService } from '../auth/auth.service';
 import { FirebaseService } from '../firebase/firebase.service';
 import { MESSAGES_COLLECTION, PROJECTS_COLLECTION, ProjectsService } from '../projects/projects.service';
 import { createId } from '../storage/local-store';
-import { ChatBlock, ChatMessage, ChatMode, ToolBlock } from './chat.interface';
+import { AgentSettingsService } from '../agent/agent-settings.service';
+import { AgentContext, ChatBlock, ChatMessage, ChatMode, ToolBlock } from './chat.interface';
 import { runMockAgent } from './mock-agent';
+import { runOllamaAgent } from './ollama-agent';
 
 /**
  * The conversation of the project that is open in the chat page. Messages are read from Firestore
@@ -19,6 +21,7 @@ export class ChatService {
 	private readonly _projects = inject(ProjectsService);
 	private readonly _language = inject(LanguageService);
 	private readonly _translate = inject(TranslateService);
+	private readonly _agent = inject(AgentSettingsService);
 	private _projectId = '';
 	private _abort: AbortController | null = null;
 
@@ -79,6 +82,15 @@ export class ChatService {
 			streaming: true,
 		};
 
+		// What was said so far, as plain text: the last few turns are enough context for the model.
+		const history: NonNullable<AgentContext['history']> = this.messages()
+			.map((message) => ({
+				role: message.role,
+				content: message.blocks.map((block) => (block.kind === 'text' ? block.text : '')).join('').trim(),
+			}))
+			.filter((message) => message.content)
+			.slice(-12);
+
 		this.messages.update((list) => [...list, question, reply]);
 		this.busy.set(true);
 		this._projects.touch(projectId);
@@ -88,12 +100,17 @@ export class ChatService {
 		this._abort = abort;
 
 		try {
-			for await (const event of runMockAgent(prompt, {
+			const context: AgentContext = {
 				projectName: project.name,
 				mode,
 				language: this._language.language(),
 				signal: abort.signal,
-			})) {
+				history,
+			};
+			const settings = this._agent.settings();
+			const events = settings.provider === 'ollama' ? runOllamaAgent(prompt, context, settings) : runMockAgent(prompt, context);
+
+			for await (const event of events) {
 				switch (event.type) {
 					case 'tool-start':
 						this._patch(reply.id, (blocks) => [

@@ -32,8 +32,16 @@ Assetra, so the same people can sign in everywhere. The config is in
 - **Rules**: all apps share one rules file. `firebase/firestore.rules` holds the **complete**
   merged set (VRoom + Assetra + OpenUnity); paste it whole into _Firestore Database -> Rules_ and
   publish. Until then OpenUnity cannot read or write data.
-- **Agent** (`feature/chat/mock-agent.ts`): still a scripted `AsyncGenerator<AgentEvent>`. Write
-  another generator with the same signature to connect a real agent.
+- **Agent**: two interchangeable `AsyncGenerator<AgentEvent>` sources, chosen in _Settings -> Agent_.
+  `feature/chat/ollama-agent.ts` streams a real model from Ollama (default `qwen3.5:9b` for code and
+  longer requests, `qwen3.5:4b` for short ones, or always one of them) and `feature/chat/mock-agent.ts`
+  is the scripted demo. A developer on `localhost` gets Ollama by default, visitors of the public site
+  get the demo. It cannot touch files or the Unity Editor yet (that is for `ai-core` / `ai-unity`).
+- **Ollama access**: the browser talks to Ollama directly. `http://localhost:*` is allowed by default; for
+  another site set `OLLAMA_ORIGINS=<site origin>` on the Ollama host and restart it. Keep Ollama on
+  `127.0.0.1` unless it is behind something that checks who is calling.
+- `tools/ollama-benchmark.mjs` compares models (speed, GPU fit, Ukrainian, C#, tool calls); run it on
+  the machine that hosts Ollama.
 - Deleting an account asks for the password again (Firebase requires a fresh sign-in).
 
 ## Commands

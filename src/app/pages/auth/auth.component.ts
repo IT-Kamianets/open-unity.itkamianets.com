@@ -39,6 +39,24 @@ export class AuthComponent {
 		});
 	}
 
+	/** The page leaves by itself once the session shows up (see the effect in the constructor). */
+	protected async google() {
+		if (this.busy()) {
+			return;
+		}
+
+		this.error.set('');
+		this.busy.set(true);
+
+		try {
+			await this._auth.signInWithGoogle();
+		} catch (error) {
+			this.error.set(error instanceof Error ? error.message : 'Something went wrong. Try again.');
+		} finally {
+			this.busy.set(false);
+		}
+	}
+
 	protected setMode(mode: AuthMode) {
 		this.mode.set(mode);
 		this.confirm.set('');

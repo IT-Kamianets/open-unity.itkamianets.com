@@ -2,13 +2,20 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { LanguageService } from '@wawjs/ngx-translate';
 import { ThemeService } from '@wawjs/ngx-ui';
+import { AgentSettings, CONTEXT_SIZES } from '../../feature/agent/agent-settings';
+import { AgentSettingsService, ModelCheck } from '../../feature/agent/agent-settings.service';
 import { AuthService } from '../../feature/auth/auth.service';
 import { ProjectsService } from '../../feature/projects/projects.service';
 import { LanguageSwitchComponent } from '../../feature/i18n/language-switch.component';
 import { TPipe } from '../../feature/i18n/t.pipe';
 import { SignOutService } from '../../shared/sign-out.service';
 
-type Tab = 'profile' | 'appearance' | 'account';
+type Tab = 'profile' | 'appearance' | 'agent' | 'account';
+
+interface CheckResult {
+	state: 'idle' | 'checking' | 'ok' | 'unreachable';
+	models: ModelCheck[];
+}
 
 @Component({
 	imports: [LanguageSwitchComponent, TPipe],
@@ -25,9 +32,15 @@ export class SettingsComponent {
 	protected readonly tabs: { id: Tab; label: string; icon: string }[] = [
 		{ id: 'profile', label: 'Profile', icon: 'person' },
 		{ id: 'appearance', label: 'Appearance', icon: 'palette' },
+		{ id: 'agent', label: 'Agent', icon: 'smart_toy' },
 		{ id: 'account', label: 'Account', icon: 'manage_accounts' },
 	];
 	protected readonly tab = signal<Tab>('profile');
+	protected readonly agent = inject(AgentSettingsService);
+	protected readonly contextSizes = CONTEXT_SIZES;
+	protected readonly check = signal<CheckResult>({ state: 'idle', models: [] });
+	/** What Ollama has to allow so that this site may talk to it from the browser. */
+	protected readonly origin = typeof location === 'undefined' ? '' : location.origin;
 	protected readonly name = signal(this.auth.user()?.name ?? '');
 	protected readonly role = signal(this.auth.user()?.role ?? '');
 	protected readonly bio = signal(this.auth.user()?.bio ?? '');
@@ -64,6 +77,21 @@ export class SettingsComponent {
 		}
 	}
 
+	protected setAgent(patch: Partial<AgentSettings>) {
+		this.agent.update(patch);
+		this.check.set({ state: 'idle', models: [] });
+	}
+
+	protected async testConnection() {
+		this.check.set({ state: 'checking', models: [] });
+
+		try {
+			this.check.set({ state: 'ok', models: await this.agent.check() });
+		} catch {
+			this.check.set({ state: 'unreachable', models: [] });
+		}
+	}
+
 	protected setMode(mode: 'light' | 'dark') {
 		this._theme.setMode(mode);
 	}
@@ -96,7 +124,19 @@ export class SettingsComponent {
 	protected async deleteAccount(event: Event) {
 		event.preventDefault();
 
-		if (!this.deletePassword() || this.deleteBusy()) {
+		if (!this.deletePassword()) {
+			return;
+		}
+
+		await this._delete(() => this.auth.confirmPassword(this.deletePassword()));
+	}
+
+	protected async deleteWithGoogle() {
+		await this._delete(() => this.auth.confirmWithGoogle());
+	}
+
+	private async _delete(confirm: () => Promise<void>) {
+		if (this.deleteBusy()) {
 			return;
 		}
 
@@ -104,7 +144,7 @@ export class SettingsComponent {
 		this.deleteError.set('');
 
 		try {
-			await this.auth.confirmPassword(this.deletePassword());
+			await confirm();
 			await this._projects.removeAll();
 			await this.auth.deleteAccount();
 			await this._router.navigateByUrl('/');

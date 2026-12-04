@@ -244,7 +244,12 @@
 				</div>
 			</div>
 			<p class="mt-2 text-center text-xs text-[var(--c-text-muted)]">
-				{{ 'Enter to send · Shift+Enter for a new line · Esc to interrupt · Demo agent: replies are scripted' | t }}
+				{{
+					(agent.settings().provider === 'demo'
+						? 'Enter to send · Shift+Enter for a new line · Esc to interrupt · Demo agent: replies are scripted'
+						: 'Enter to send · Shift+Enter for a new line · Esc to interrupt')
+						| t
+				}}
 			</p>
 		</div>
 	</div>

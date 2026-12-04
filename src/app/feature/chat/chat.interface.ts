@@ -39,4 +39,6 @@ export interface AgentContext {
 	/** Interface language code (`uk` or `en`); replies are written in it. */
 	language: string;
 	signal: AbortSignal;
+	/** The conversation so far (plain text of earlier questions and answers), oldest first. */
+	history?: { role: 'user' | 'assistant'; content: string }[];
 }

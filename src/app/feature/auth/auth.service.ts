@@ -11,6 +11,8 @@ export interface User {
 	role: string;
 	bio: string;
 	createdAt: number;
+	/** False for people who signed in only with Google: they have no password to type. */
+	hasPassword: boolean;
 }
 
 export type UserPatch = Partial<Pick<User, 'name' | 'role' | 'bio'>>;
@@ -56,6 +58,68 @@ export class AuthService {
 			await this._apply(credential.user);
 		} catch (error) {
 			throw new Error(authMessage(error));
+		}
+	}
+
+	/**
+	 * Sign in (or sign up, for a new person) with a Google account in a pop-up. Closing the pop-up
+	 * is not an error. The first time, an OpenUnity profile is created from the Google name.
+	 */
+	async signInWithGoogle(): Promise<void> {
+		const [auth, { GoogleAuthProvider, signInWithPopup, getAdditionalUserInfo }] = await Promise.all([
+			this._firebase.auth(),
+			import('firebase/auth'),
+		]);
+
+		try {
+			const result = await signInWithPopup(auth, new GoogleAuthProvider());
+
+			if (getAdditionalUserInfo(result)?.isNewUser) {
+				const [db, { doc, setDoc, serverTimestamp }] = await Promise.all([
+					this._firebase.db(),
+					import('firebase/firestore'),
+				]);
+
+				await setDoc(
+					doc(db, USERS_COLLECTION, result.user.uid),
+					{ name: result.user.displayName ?? '', role: '', bio: '', createdAt: serverTimestamp() },
+					{ merge: true },
+				).catch(() => undefined);
+			}
+
+			await this._apply(result.user);
+		} catch (error) {
+			const code = (error as { code?: string }).code;
+
+			if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+				return;
+			}
+
+			throw new Error(authMessage(error));
+		}
+	}
+
+	/** Proves who the person is again with Google (for people who have no password). */
+	async confirmWithGoogle(): Promise<void> {
+		const [auth, { GoogleAuthProvider, reauthenticateWithPopup }] = await Promise.all([
+			this._firebase.auth(),
+			import('firebase/auth'),
+		]);
+
+		if (!auth.currentUser) {
+			throw new Error('Please sign in again and repeat.');
+		}
+
+		try {
+			await reauthenticateWithPopup(auth.currentUser, new GoogleAuthProvider());
+		} catch (error) {
+			const code = (error as { code?: string }).code;
+
+			throw new Error(
+				code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
+					? 'The Google window was closed. Try again.'
+					: authMessage(error),
+			);
 		}
 	}
 
@@ -244,6 +308,7 @@ export class AuthService {
 			role: profile.role ?? '',
 			bio: profile.bio ?? '',
 			createdAt: Date.parse(firebaseUser.metadata.creationTime ?? '') || Date.now(),
+			hasPassword: firebaseUser.providerData.some((provider) => provider.providerId === 'password'),
 		});
 	}
 }
@@ -285,6 +350,12 @@ function authMessage(error: unknown): string {
 			return 'Email sign-in is not enabled in Firebase yet.';
 		case 'auth/requires-recent-login':
 			return 'Please sign in again and repeat.';
+		case 'auth/popup-blocked':
+			return 'The sign-in window was blocked. Allow pop-ups for this site and try again.';
+		case 'auth/account-exists-with-different-credential':
+			return 'This email already has an account with another sign-in method.';
+		case 'auth/unauthorized-domain':
+			return 'This website address is not allowed for sign-in in Firebase yet.';
 		default:
 			return 'Something went wrong. Try again.';
 	}
