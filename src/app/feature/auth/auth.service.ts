@@ -2,6 +2,14 @@ import { isPlatformBrowser } from '@angular/common';
 import { computed, inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { FirebaseService } from '../firebase/firebase.service';
+import { desktopGoogleTokens, isDesktopApp } from './desktop-google-auth';
+
+/** Desktop app: a Google credential from the sign-in in the system browser. */
+async function desktopGoogleCredential(provider: typeof import('firebase/auth').GoogleAuthProvider) {
+	const { idToken, accessToken } = await desktopGoogleTokens();
+
+	return provider.credential(idToken ?? null, accessToken ?? null);
+}
 
 export interface User {
 	/** The Firebase uid: the same person has the same id in every app of the Firebase project. */
@@ -66,13 +74,14 @@ export class AuthService {
 	 * is not an error. The first time, an OpenUnity profile is created from the Google name.
 	 */
 	async signInWithGoogle(): Promise<void> {
-		const [auth, { GoogleAuthProvider, signInWithPopup, getAdditionalUserInfo }] = await Promise.all([
-			this._firebase.auth(),
-			import('firebase/auth'),
-		]);
+		const [auth, { GoogleAuthProvider, signInWithCredential, signInWithPopup, getAdditionalUserInfo }] =
+			await Promise.all([this._firebase.auth(), import('firebase/auth')]);
 
 		try {
-			const result = await signInWithPopup(auth, new GoogleAuthProvider());
+			// The pop-up does not work in the desktop app: there Google sign-in runs in the system browser.
+			const result = isDesktopApp()
+				? await signInWithCredential(auth, await desktopGoogleCredential(GoogleAuthProvider))
+				: await signInWithPopup(auth, new GoogleAuthProvider());
 
 			if (getAdditionalUserInfo(result)?.isNewUser) {
 				const [db, { doc, setDoc, serverTimestamp }] = await Promise.all([
@@ -101,17 +110,19 @@ export class AuthService {
 
 	/** Proves who the person is again with Google (for people who have no password). */
 	async confirmWithGoogle(): Promise<void> {
-		const [auth, { GoogleAuthProvider, reauthenticateWithPopup }] = await Promise.all([
-			this._firebase.auth(),
-			import('firebase/auth'),
-		]);
+		const [auth, { GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup }] =
+			await Promise.all([this._firebase.auth(), import('firebase/auth')]);
 
 		if (!auth.currentUser) {
 			throw new Error('Please sign in again and repeat.');
 		}
 
 		try {
-			await reauthenticateWithPopup(auth.currentUser, new GoogleAuthProvider());
+			if (isDesktopApp()) {
+				await reauthenticateWithCredential(auth.currentUser, await desktopGoogleCredential(GoogleAuthProvider));
+			} else {
+				await reauthenticateWithPopup(auth.currentUser, new GoogleAuthProvider());
+			}
 		} catch (error) {
 			const code = (error as { code?: string }).code;
 

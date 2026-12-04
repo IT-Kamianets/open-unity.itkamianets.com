@@ -9,5 +9,5 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["main.ts", "capacitor.electron.config.ts"]
+  "include": ["*.ts"]
 }

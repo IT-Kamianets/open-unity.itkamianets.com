@@ -3,8 +3,18 @@ import { app } from 'electron';
 import { autoUpdater } from 'electron-updater';
 
 import config from './capacitor.electron.config';
+import { installDesktopGoogleAuth } from './google-auth';
 
-createCapacitorElectronApp(config);
+createCapacitorElectronApp({
+	...config,
+	hooks: {
+		...config.hooks,
+		onWindowCreated: async window => {
+			installDesktopGoogleAuth(window, app.getName());
+			await config.hooks?.onWindowCreated?.(window);
+		},
+	},
+});
 
 // Auto-update from GitHub Releases (see `publish` in electron-builder.config.js).
 // Only packaged builds update; `npm run electron:dev` and `electron:run` skip it.

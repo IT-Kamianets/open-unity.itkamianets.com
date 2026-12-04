@@ -64,6 +64,13 @@ export const routes: Routes = [
 		],
 	},
 	{
+		// Opened in the system browser by the desktop app to sign in with Google.
+		path: 'desktop-auth',
+		data: privateMeta('Sign in to the desktop app'),
+		loadComponent: () =>
+			import('./pages/desktop-auth/desktop-auth.component').then((m) => m.DesktopAuthComponent),
+	},
+	{
 		path: 'auth',
 		data: privateMeta('Sign in'),
 		loadComponent: () => import('./pages/auth/auth.component').then((m) => m.AuthComponent),

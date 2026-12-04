@@ -257,5 +257,8 @@
 	"No user with this email. Check the address or create an account.",
 	"Sign out of your account?",
 	"You can sign out completely or switch to another account. Your projects stay saved in this browser.",
-	"Switch account"
+	"Switch account",
+	"Sign in to the desktop app",
+	"Continue with Google here, then return to the desktop app.",
+	"This link has expired. Start the sign-in again from the desktop app."
 ]
