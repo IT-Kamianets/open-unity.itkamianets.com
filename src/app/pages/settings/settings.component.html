@@ -157,7 +157,7 @@
 								id="agent-token"
 								class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 font-mono text-sm text-[var(--c-text-strong)]"
 								type="password"
-								autocomplete="off"
+								autocomplete="new-password"
 								[value]="agent.settings().agentToken"
 								(change)="setAgent({ agentToken: $any($event.target).value.trim() })"
 							/>
