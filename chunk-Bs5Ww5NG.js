@@ -1,0 +1,1 @@
+import{at as p,dt as tb,o as H}from"./main-WJPTEYSL.js";var o=class r{_translate=p(H);transform(e,t){if(!e)return``;let n=this._translate.translate(e)();return t?this._translate.interpolate(n,t):n}static ɵfac=function(t){return new(t||r)};static ɵpipe=tb({name:`t`,type:r,pure:!1})};export{o as t};
