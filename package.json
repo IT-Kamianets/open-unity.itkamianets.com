@@ -27,6 +27,7 @@
 		"@capacitor/core": "^9.1.0",
 		"@capacitor/ios": "^9.1.0",
 		"@capawesome/capacitor-electron": "^0.2.3",
+		"@wawjs/ai-client": "^0.1.1",
 		"@wawjs/ngx-core": "22.0.17",
 		"@wawjs/ngx-default": "22.0.5",
 		"@wawjs/ngx-translate": "22.0.17",

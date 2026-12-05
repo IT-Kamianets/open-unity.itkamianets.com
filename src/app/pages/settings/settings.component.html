@@ -135,158 +135,67 @@
 			}
 			@case ('agent') {
 				<h2 class="text-base font-semibold text-[var(--c-text-strong)]">{{ 'Agent' | t }}</h2>
-				<p class="mt-1 text-sm text-[var(--c-text)]">{{ 'Choose which brain answers in the chat.' | t }}</p>
-				<div class="mt-4 grid gap-3 sm:grid-cols-2">
-					@for (option of ['demo', 'ollama']; track option) {
-						<button
-							class="theme-interactive theme-focus flex min-h-16 items-center gap-3 rounded-xl border px-4 text-left text-sm font-medium text-[var(--c-text-strong)]"
-							[class]="
-								agent.settings().provider === option
-									? 'border-[var(--c-primary)] bg-[var(--c-bg-tertiary)]'
-									: 'border-[var(--c-border)] hover:bg-[var(--c-bg-tertiary)]'
-							"
-							[attr.aria-pressed]="agent.settings().provider === option"
-							(click)="setAgent({ provider: option === 'demo' ? 'demo' : 'ollama' })"
-							type="button"
-						>
-							<span class="material-symbols-outlined text-[24px] text-[var(--c-primary)]" aria-hidden="true">{{
-								option === 'demo' ? 'theater_comedy' : 'memory'
-							}}</span>
-							{{ (option === 'demo' ? 'Demo (scripted replies)' : 'Ollama (real model)') | t }}
-						</button>
-					}
-				</div>
-
-				@if (agent.settings().provider === 'ollama') {
+				<p class="mt-1 text-sm text-[var(--c-text)]">{{ 'Connect the openUnity agent that runs on your computer.' | t }}</p>
 					<div class="mt-6 space-y-4">
 						<div>
-							<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="agent-host">{{
-								'Ollama address' | t
+							<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="agent-url">{{
+								'Agent address' | t
 							}}</label>
 							<input
-								id="agent-host"
+								id="agent-url"
 								class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 font-mono text-sm text-[var(--c-text-strong)]"
-								placeholder="http://localhost:11434"
-								[value]="agent.settings().host"
-								(change)="setAgent({ host: $any($event.target).value.trim() })"
+								placeholder="http://127.0.0.1:53013"
+								[value]="agent.settings().agentUrl"
+								(change)="setAgent({ agentUrl: $any($event.target).value.trim() })"
 							/>
 						</div>
-						<div class="grid gap-4 sm:grid-cols-2">
-							<div>
-								<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="agent-strong">{{
-									'Strong model' | t
-								}}</label>
-								<input
-									id="agent-strong"
-									class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 font-mono text-sm text-[var(--c-text-strong)]"
-									[value]="agent.settings().strongModel"
-									(change)="setAgent({ strongModel: $any($event.target).value.trim() })"
-								/>
-							</div>
-							<div>
-								<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="agent-fast">{{
-									'Fast model' | t
-								}}</label>
-								<input
-									id="agent-fast"
-									class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 font-mono text-sm text-[var(--c-text-strong)]"
-									[value]="agent.settings().fastModel"
-									(change)="setAgent({ fastModel: $any($event.target).value.trim() })"
-								/>
-							</div>
-						</div>
-						<div class="grid gap-4 sm:grid-cols-2">
-							<div>
-								<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="agent-routing">{{
-									'Which model answers' | t
-								}}</label>
-								<select
-									id="agent-routing"
-									class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-sm text-[var(--c-text-strong)]"
-									(change)="setAgent({ routing: $any($event.target).value })"
-								>
-									<option value="auto" [selected]="agent.settings().routing === 'auto'">{{
-										'Automatic (fast for simple requests, strong for code)' | t
-									}}</option>
-									<option value="strong" [selected]="agent.settings().routing === 'strong'">{{
-										'Always the strong model' | t
-									}}</option>
-									<option value="fast" [selected]="agent.settings().routing === 'fast'">{{
-										'Always the fast model' | t
-									}}</option>
-								</select>
-							</div>
-							<div>
-								<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="agent-context">{{
-									'Context size' | t
-								}}</label>
-								<select
-									id="agent-context"
-									class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-sm text-[var(--c-text-strong)]"
-									(change)="setAgent({ contextSize: +$any($event.target).value })"
-								>
-									@for (size of contextSizes; track size) {
-										<option [value]="size" [selected]="agent.settings().contextSize === size">{{ size }}</option>
-									}
-								</select>
-							</div>
-						</div>
-						<label class="flex items-start gap-3 text-sm text-[var(--c-text)]">
+						<div>
+							<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="agent-token">{{
+								'Agent token' | t
+							}}</label>
 							<input
-								class="mt-1 h-4 w-4 accent-[var(--c-primary)]"
-								type="checkbox"
-								[checked]="agent.settings().thinking"
-								(change)="setAgent({ thinking: $any($event.target).checked })"
+								id="agent-token"
+								class="theme-focus min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 font-mono text-sm text-[var(--c-text-strong)]"
+								type="password"
+								autocomplete="off"
+								[value]="agent.settings().agentToken"
+								(change)="setAgent({ agentToken: $any($event.target).value.trim() })"
 							/>
-							{{ 'Let the model think before answering (slower, better for hard questions)' | t }}
-						</label>
-
+						</div>
 						<div class="flex flex-wrap items-center gap-3">
 							<button
 								class="theme-interactive theme-focus min-h-11 rounded-[var(--radius-btn)] border border-[var(--c-border)] px-5 text-sm font-semibold text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)] disabled:opacity-60"
-								[disabled]="check().state === 'checking'"
-								(click)="testConnection()"
+								[disabled]="agentCheck().state === 'checking'"
+								(click)="testAgent()"
 								type="button"
 							>
-								{{ (check().state === 'checking' ? 'Checking…' : 'Test connection') | t }}
+								{{ (agentCheck().state === 'checking' ? 'Checking…' : 'Test connection') | t }}
 							</button>
 						</div>
-						@switch (check().state) {
+						@switch (agentCheck().state) {
 							@case ('ok') {
-								<div class="rounded-lg border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-3 text-sm" role="status">
-									<p class="font-medium text-[var(--c-success)]">{{ 'Ollama is running.' | t }}</p>
-									<ul class="mt-2 space-y-1">
-										@for (item of check().models; track item.model) {
-											<li class="text-[var(--c-text)]">
-												<span [class]="item.installed ? 'text-[var(--c-success)]' : 'text-[var(--c-secondary)]'">{{
-													item.installed ? '✓' : '✗'
-												}}</span>
-												<code class="font-mono text-[var(--c-text-strong)]">{{ item.model }}</code>
-												: {{ (item.installed ? 'Installed' : 'Not installed. Install it with:') | t }}
-												@if (!item.installed) {
-													<code class="font-mono text-[var(--c-text-strong)]">ollama pull {{ item.model }}</code>
-												}
-											</li>
-										}
-									</ul>
-								</div>
+								<p class="rounded-lg border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-3 text-sm text-[var(--c-success)]" role="status">
+									{{ 'The agent is running.' | t }}
+									<code class="font-mono text-[var(--c-text-strong)]">{{ agentCheck().summary }}</code>
+								</p>
 							}
 							@case ('unreachable') {
 								<p
 									class="rounded-lg border border-[var(--c-secondary)]/40 bg-[var(--c-secondary)]/10 px-3 py-2 text-sm text-[var(--c-secondary)]"
 									role="alert"
 								>
-									{{ 'Cannot reach Ollama at this address. Check that it is running.' | t }}
+									{{ 'Cannot reach the agent. Check the address and the token.' | t }}
+									<code class="font-mono">{{ agentCheck().summary }}</code>
 								</p>
 							}
 						}
 						<p class="text-xs leading-6 text-[var(--c-text-muted)]">
-							{{ 'If the browser blocks the request, allow this site in Ollama by setting' | t }}
-							<code class="font-mono text-[var(--c-text)]">OLLAMA_ORIGINS={{ origin }}</code>
-							{{ 'and restart Ollama.' | t }}
+							{{ 'Start the agent with' | t }}
+							<code class="font-mono text-[var(--c-text)]">open-unity --serve</code>
+							{{ 'on your computer. Its token is in the file' | t }}
+							<code class="font-mono text-[var(--c-text)]">~/.open-unity/token</code>.
 						</p>
 					</div>
-				}
 			}
 			@case ('account') {
 				<dl class="grid gap-4 text-sm sm:grid-cols-2">

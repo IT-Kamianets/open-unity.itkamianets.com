@@ -189,6 +189,33 @@
 
 	<div class="border-t border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 py-4 sm:px-6">
 		<div class="mx-auto w-full max-w-3xl">
+			@if (link.pendingApproval(); as approval) {
+				<div
+					class="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--c-primary)] bg-[var(--c-bg-secondary)] p-3"
+					role="alertdialog"
+					[attr.aria-label]="'The agent asks for permission' | t"
+				>
+					<span class="material-symbols-outlined text-[22px] text-[var(--c-primary)]" aria-hidden="true">shield</span>
+					<div class="min-w-0 flex-1">
+						<p class="text-sm font-semibold text-[var(--c-text-strong)]">{{ 'The agent asks for permission' | t }}</p>
+						<p class="break-words font-mono text-xs text-[var(--c-text)]">{{ approval.summary }}</p>
+					</div>
+					<button
+						class="theme-interactive theme-focus min-h-10 rounded-full border border-[var(--c-border)] px-4 text-sm font-semibold text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]"
+						(click)="link.answer(false)"
+						type="button"
+					>
+						{{ 'Deny' | t }}
+					</button>
+					<button
+						class="theme-interactive theme-focus min-h-10 rounded-full bg-[var(--c-primary)] px-4 text-sm font-semibold text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)]"
+						(click)="link.answer(true)"
+						type="button"
+					>
+						{{ 'Allow' | t }}
+					</button>
+				</div>
+			}
 			<div
 				class="rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-3 focus-within:border-[var(--c-primary)]"
 			>
@@ -244,12 +271,7 @@
 				</div>
 			</div>
 			<p class="mt-2 text-center text-xs text-[var(--c-text-muted)]">
-				{{
-					(agent.settings().provider === 'demo'
-						? 'Enter to send · Shift+Enter for a new line · Esc to interrupt · Demo agent: replies are scripted'
-						: 'Enter to send · Shift+Enter for a new line · Esc to interrupt')
-						| t
-				}}
+					{{ 'Enter to send · Shift+Enter for a new line · Esc to interrupt' | t }}
 			</p>
 		</div>
 	</div>

@@ -260,5 +260,16 @@
 	"Switch account",
 	"Sign in to the desktop app",
 	"Continue with Google here, then return to the desktop app.",
-	"This link has expired. Start the sign-in again from the desktop app."
+	"This link has expired. Start the sign-in again from the desktop app.",
+	"openUnity agent (Unity tools)",
+	"Agent address",
+	"Agent token",
+	"The agent is running.",
+	"Cannot reach the agent. Check the address and the token.",
+	"Start the agent with",
+	"on your computer. Its token is in the file",
+	"The agent asks for permission",
+	"Deny",
+	"Allow",
+	"Connect the openUnity agent that runs on your computer."
 ]
