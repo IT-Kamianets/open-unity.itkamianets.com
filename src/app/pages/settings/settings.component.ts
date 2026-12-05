@@ -4,7 +4,10 @@ import { LanguageService } from '@wawjs/ngx-translate';
 import { ThemeService } from '@wawjs/ngx-ui';
 import { describeError } from '@wawjs/ai-client';
 import { AgentLinkService } from '../../feature/agent/agent-link.service';
-import { AgentSettings } from '../../feature/agent/agent-settings';
+import { AgentMode, AgentSettings } from '../../feature/agent/agent-settings';
+import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
+import { RemoteClientService } from '../../feature/remote/remote-client.service';
+import { RemoteHostService } from '../../feature/remote/remote-host.service';
 import { AgentSettingsService } from '../../feature/agent/agent-settings.service';
 import { AuthService } from '../../feature/auth/auth.service';
 import { ProjectsService } from '../../feature/projects/projects.service';
@@ -30,6 +33,14 @@ export class SettingsComponent {
 	private readonly _signOut = inject(SignOutService);
 	private readonly _language = inject(LanguageService);
 	private readonly _link = inject(AgentLinkService);
+	protected readonly remote = inject(RemoteClientService);
+	protected readonly host = inject(RemoteHostService);
+	/** Only the desktop app can serve as a host: it runs next to the agent and the Unity project. */
+	protected readonly desktop = isDesktopApp();
+	protected readonly modes: { id: AgentMode; label: string; icon: string }[] = [
+		{ id: 'local', label: 'Agent on this computer', icon: 'smart_toy' },
+		{ id: 'remote', label: 'Agent on another device', icon: 'devices' },
+	];
 
 	protected readonly auth = inject(AuthService);
 	protected readonly tabs: { id: Tab; label: string; icon: string }[] = [
@@ -75,6 +86,18 @@ export class SettingsComponent {
 		} catch {
 			this.saveError.set(true);
 		}
+	}
+
+	protected chooseMode(mode: AgentMode) {
+		this.setAgent({ mode });
+
+		if (mode === 'remote') {
+			void this.remote.follow();
+		}
+	}
+
+	protected toggleHost() {
+		void (this.host.enabled() ? this.host.stop() : this.host.start());
 	}
 
 	protected setAgent(patch: Partial<AgentSettings>) {

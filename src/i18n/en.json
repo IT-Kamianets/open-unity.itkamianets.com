@@ -271,5 +271,19 @@
 	"The agent asks for permission",
 	"Deny",
 	"Allow",
-	"Connect the openUnity agent that runs on your computer."
+	"Connect the openUnity agent that runs on your computer.",
+	"Agent on this computer",
+	"Agent on another device",
+	"Choose the computer that has the Unity project. Your messages travel through your account, and the agent there still asks before every change.",
+	"Online",
+	"Offline",
+	"No host yet. On the computer with Unity, open the OpenUnity desktop app, go to Settings → Agent and turn on the host.",
+	"This computer as a host",
+	"Let your other devices send messages to the agent on this computer, for example for the Unity project VRoom. The agent must be running here, with its address and token above.",
+	"Name of this computer",
+	"Turn on the host",
+	"Turn off the host",
+	"This computer is online for your devices.",
+	"Scene",
+	"Refresh the scene"
 ]

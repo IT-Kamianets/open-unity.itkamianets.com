@@ -38,6 +38,15 @@ Assetra, so the same people can sign in everywhere. The config is in
   The agent holds the model (Ollama, `qwen3.5:4b`) and the Unity, Assetra and Firebase tools. Set its address and
   token in _Settings -> Agent_ (the token is the file `~/.open-unity/token`). Start the agent with a `--cors`
   origin of this site, for example `open-unity --serve --cors http://localhost:4300`.
+- **Remote control** (`feature/remote`): the computer with the Unity project (for example VRoom) is a *host*.
+  In the desktop app, _Settings -> Agent -> This computer as a host_ registers it in Firestore
+  (`openunity_hosts/{id}`, with `turns`, `events` and `approvals` below it) and keeps a heartbeat. On any other
+  device choose _Agent on another device_ and pick the host. A message becomes a `turn`, the host gives it to its local
+  agent (`@wawjs/ai-client`) and writes the answer as `events`; both sides listen with `onSnapshot`. The agent's
+  approval questions (Allow / Deny) travel back the same way, and the last scene the agent read is shown in the chat.
+  Only the owner can read or write any of it (`firebase/firestore.rules`; publish the whole file again). Needs on the
+  host: the agent running (`OPEN_UNITY_PROJECT=<VRoom folder> open-unity --serve`) and the app open and signed in.
+  Pure protocol logic: `node --test tools/remote-protocol.test.mjs`.
 - `tools/ollama-benchmark.mjs` compares models (speed, GPU fit, Ukrainian, C#, tool calls); run it on
   the machine that hosts Ollama.
 - Deleting an account asks for the password again (Firebase requires a fresh sign-in).

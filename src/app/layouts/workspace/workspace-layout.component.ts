@@ -1,7 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ThemeService } from '@wawjs/ngx-ui';
+import { AgentSettingsService } from '../../feature/agent/agent-settings.service';
 import { AuthService } from '../../feature/auth/auth.service';
+import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
+import { RemoteClientService } from '../../feature/remote/remote-client.service';
+import { RemoteHostService } from '../../feature/remote/remote-host.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { ProjectsService } from '../../feature/projects/projects.service';
 import { LanguageSwitchComponent } from '../../feature/i18n/language-switch.component';
@@ -17,6 +21,9 @@ import { SignOutService } from '../../shared/sign-out.service';
 })
 export class WorkspaceLayoutComponent {
 	private readonly _theme = inject(ThemeService);
+	private readonly _agent = inject(AgentSettingsService);
+	private readonly _remote = inject(RemoteClientService);
+	private readonly _host = inject(RemoteHostService);
 
 	protected readonly auth = inject(AuthService);
 	protected readonly signOutDialog = inject(SignOutService);
@@ -46,6 +53,31 @@ export class WorkspaceLayoutComponent {
 	});
 
 	private readonly _projects = inject(ProjectsService);
+
+	constructor() {
+		// The desktop app serves as a host again when the user left it on; every device follows its hosts.
+		effect(() => {
+			const signedIn = !!this.auth.user();
+			const remote = this._agent.settings().mode === 'remote';
+
+			untracked(() => {
+				if (!signedIn) {
+					this._remote.unfollow();
+					void this._host.pause();
+
+					return;
+				}
+
+				if (isDesktopApp()) {
+					void this._host.resume();
+				}
+
+				if (remote) {
+					void this._remote.follow();
+				}
+			});
+		});
+	}
 
 
 	protected toggleTheme() {

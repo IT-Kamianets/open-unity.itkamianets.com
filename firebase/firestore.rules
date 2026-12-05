@@ -194,5 +194,51 @@ service cloud.firestore {
       }
     }
 
+    // Remote control: a host is the computer with the Unity project and the agent. Its owner (and only
+    // its owner) reads and writes the host, the messages sent to it, its answers and the approvals.
+    function ownsHost(hostId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/openunity_hosts/$(hostId)).data.ownerId == request.auth.uid;
+    }
+
+    match /openunity_hosts/{hostId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
+        && text('name', 120) && request.resource.data.name.size() > 0
+        && text('project', 500)
+        && text('agent', 200)
+        && text('scene', 40000);
+
+      allow read, delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && text('scene', 40000);
+
+      // What the user said to the agent. A client creates it as pending; the host runs it.
+      match /turns/{turnId} {
+        allow create: if ownsHost(hostId) && request.resource.data.ownerId == request.auth.uid
+          && text('text', 4000) && request.resource.data.text.size() > 0
+          && text('conversation', 200)
+          && request.resource.data.status == 'pending';
+        allow read, delete: if ownsHost(hostId);
+        allow update: if ownsHost(hostId) && request.resource.data.ownerId == resource.data.ownerId;
+      }
+
+      // What the agent answered, step by step. The host writes it, the client reads it.
+      match /events/{eventId} {
+        allow create: if ownsHost(hostId) && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.seq is number
+          && request.resource.data.kind in ['text', 'tool-start', 'tool-done', 'approval', 'error', 'end'];
+        allow read, delete: if ownsHost(hostId);
+      }
+
+      // The user's answer to a question of the agent (allow or deny a change); the id is the call id.
+      match /approvals/{callId} {
+        allow create, update: if ownsHost(hostId) && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.approved is bool;
+        allow read, delete: if ownsHost(hostId);
+      }
+    }
+
   }
 }

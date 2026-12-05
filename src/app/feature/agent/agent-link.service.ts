@@ -99,7 +99,7 @@ export class AgentLinkService {
 				}
 			} finally {
 				context.signal.removeEventListener('abort', abort);
-				this._clearApproval();
+				this.clearApproval();
 			}
 
 			if (context.signal.aborted) {
@@ -153,14 +153,22 @@ export class AgentLinkService {
 
 	/** Shows the question and sends the answer to the agent without blocking the event stream. */
 	private _ask(client: AgentClient, sessionId: string, request: PendingApproval) {
+		this.askApproval(request, (approved) => {
+			void client.approve(sessionId, { callId: request.callId, approved, ...(approved ? {} : { reason: 'Refused by the user.' }) }).catch(() => undefined);
+		});
+	}
+
+	/** Shows the question in the chat; `answer` runs once with what the user chose. Used by the local and the remote agent. */
+	askApproval(request: PendingApproval, answer: (approved: boolean) => void) {
 		this.pendingApproval.set(request);
 		this._answer = (approved) => {
-			this._clearApproval();
-			void client.approve(sessionId, { callId: request.callId, approved, ...(approved ? {} : { reason: 'Refused by the user.' }) }).catch(() => undefined);
+			this.clearApproval();
+			answer(approved);
 		};
 	}
 
-	private _clearApproval() {
+	/** Takes the question away (the turn ended or was stopped). */
+	clearApproval() {
 		this._answer = null;
 		this.pendingApproval.set(null);
 	}

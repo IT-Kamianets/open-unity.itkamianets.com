@@ -5,6 +5,7 @@ import { FirebaseService } from '../firebase/firebase.service';
 import { MESSAGES_COLLECTION, PROJECTS_COLLECTION, ProjectsService } from '../projects/projects.service';
 import { createId } from '../storage/local-store';
 import { AgentLinkService } from '../agent/agent-link.service';
+import { RemoteClientService } from '../remote/remote-client.service';
 import { AgentSettingsService } from '../agent/agent-settings.service';
 import { AgentContext, ChatBlock, ChatMessage, ChatMode, ToolBlock } from './chat.interface';
 
@@ -22,6 +23,7 @@ export class ChatService {
 	private readonly _translate = inject(TranslateService);
 	private readonly _agent = inject(AgentSettingsService);
 	private readonly _link = inject(AgentLinkService);
+	private readonly _remote = inject(RemoteClientService);
 	private _projectId = '';
 	private _abort: AbortController | null = null;
 
@@ -107,7 +109,11 @@ export class ChatService {
 				signal: abort.signal,
 				history,
 			};
-			const events = this._link.run(prompt, projectId, context, this._agent.settings());
+			const settings = this._agent.settings();
+			const events =
+				settings.mode === 'remote'
+					? this._remote.run(prompt, projectId, context, settings.hostId)
+					: this._link.run(prompt, projectId, context, settings);
 
 			for await (const event of events) {
 				switch (event.type) {
@@ -189,6 +195,7 @@ export class ChatService {
 
 		// The agent forgets the conversation too: the next message opens a fresh session.
 		this._link.forget(projectId);
+		this._remote.forget(projectId);
 
 		try {
 			const [db, { collection, getDocs, writeBatch }] = await Promise.all([

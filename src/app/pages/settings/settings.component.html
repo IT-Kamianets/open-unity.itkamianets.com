@@ -136,6 +136,25 @@
 			@case ('agent') {
 				<h2 class="text-base font-semibold text-[var(--c-text-strong)]">{{ 'Agent' | t }}</h2>
 				<p class="mt-1 text-sm text-[var(--c-text)]">{{ 'Connect the openUnity agent that runs on your computer.' | t }}</p>
+				<div class="mt-4 grid gap-3 sm:grid-cols-2">
+					@for (option of modes; track option.id) {
+						<button
+							class="theme-interactive theme-focus flex min-h-16 items-center gap-3 rounded-xl border px-4 text-left text-sm font-medium text-[var(--c-text-strong)]"
+							[class]="
+								agent.settings().mode === option.id
+									? 'border-[var(--c-primary)] bg-[var(--c-bg-tertiary)]'
+									: 'border-[var(--c-border)] hover:bg-[var(--c-bg-tertiary)]'
+							"
+							[attr.aria-pressed]="agent.settings().mode === option.id"
+							(click)="chooseMode(option.id)"
+							type="button"
+						>
+							<span class="material-symbols-outlined text-[24px] text-[var(--c-primary)]" aria-hidden="true">{{ option.icon }}</span>
+							{{ option.label | t }}
+						</button>
+					}
+				</div>
+				@if (agent.settings().mode === 'local') {
 					<div class="mt-6 space-y-4">
 						<div>
 							<label class="mb-1.5 block text-sm font-medium text-[var(--c-text-strong)]" for="agent-url">{{
@@ -196,6 +215,76 @@
 							<code class="font-mono text-[var(--c-text)]">~/.open-unity/token</code>.
 						</p>
 					</div>
+				} @else {
+					<div class="mt-6 space-y-3">
+						<p class="text-sm text-[var(--c-text)]">{{ 'Choose the computer that has the Unity project. Your messages travel through your account, and the agent there still asks before every change.' | t }}</p>
+						@for (item of remote.hostList(); track item.id) {
+							<button
+								class="theme-interactive theme-focus flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left"
+								[class]="
+									agent.settings().hostId === item.id
+										? 'border-[var(--c-primary)] bg-[var(--c-bg-tertiary)]'
+										: 'border-[var(--c-border)] hover:bg-[var(--c-bg-tertiary)]'
+								"
+								[attr.aria-pressed]="agent.settings().hostId === item.id"
+								(click)="setAgent({ hostId: item.id })"
+								type="button"
+							>
+								<span class="material-symbols-outlined text-[22px] text-[var(--c-primary)]" aria-hidden="true">computer</span>
+								<span class="min-w-0 flex-1">
+									<span class="block text-sm font-semibold text-[var(--c-text-strong)]">{{ item.name }}</span>
+									<span class="block truncate font-mono text-xs text-[var(--c-text-muted)]">{{ item.agent }}</span>
+								</span>
+								<span class="text-xs font-medium" [class]="item.online ? 'text-[var(--c-success)]' : 'text-[var(--c-text-muted)]'">{{
+									(item.online ? 'Online' : 'Offline') | t
+								}}</span>
+							</button>
+						} @empty {
+							<p class="rounded-lg border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-3 text-sm text-[var(--c-text)]">
+								{{ (remote.loaded() ? 'No host yet. On the computer with Unity, open the OpenUnity desktop app, go to Settings → Agent and turn on the host.' : 'Checking…') | t }}
+							</p>
+						}
+					</div>
+				}
+				@if (desktop) {
+					<div class="mt-8 rounded-xl border border-[var(--c-border)] p-4">
+						<h3 class="text-sm font-semibold text-[var(--c-text-strong)]">{{ 'This computer as a host' | t }}</h3>
+						<p class="mt-1 text-sm text-[var(--c-text)]">{{ 'Let your other devices send messages to the agent on this computer, for example for the Unity project VRoom. The agent must be running here, with its address and token above.' | t }}</p>
+						<label class="mt-3 block text-sm font-medium text-[var(--c-text-strong)]" for="host-name">{{ 'Name of this computer' | t }}</label>
+						<input
+							id="host-name"
+							class="theme-focus mt-1.5 min-h-11 w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-4 text-sm text-[var(--c-text-strong)]"
+							[value]="host.name()"
+							(change)="host.setName($any($event.target).value)"
+						/>
+						<div class="mt-3 flex flex-wrap items-center gap-3">
+							<button
+								class="theme-interactive theme-focus min-h-11 rounded-[var(--radius-btn)] px-5 text-sm font-semibold"
+								[class]="
+									host.enabled()
+										? 'border border-[var(--c-border)] text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]'
+										: 'bg-[var(--c-primary)] text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)]'
+								"
+								[disabled]="host.status() === 'starting'"
+								(click)="toggleHost()"
+								type="button"
+							>
+								{{ (host.enabled() ? 'Turn off the host' : 'Turn on the host') | t }}
+							</button>
+							@switch (host.status()) {
+								@case ('online') {
+									<span class="text-sm text-[var(--c-success)]" role="status">{{ 'This computer is online for your devices.' | t }}</span>
+								}
+								@case ('starting') {
+									<span class="text-sm text-[var(--c-text-muted)]">{{ 'Checking…' | t }}</span>
+								}
+								@case ('error') {
+									<span class="text-sm text-[var(--c-secondary)]" role="alert">{{ host.error() }}</span>
+								}
+							}
+						</div>
+					</div>
+				}
 			}
 			@case ('account') {
 				<dl class="grid gap-4 text-sm sm:grid-cols-2">
