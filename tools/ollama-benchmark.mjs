@@ -2,7 +2,7 @@
 // Ukrainian, write Unity C#, call tools and read a long scene list.
 //
 //   node tools/ollama-benchmark.mjs
-//   node tools/ollama-benchmark.mjs --host http://localhost:11434 --models qwen3.5:4b,qwen3.5:9b --ctx 8192 --runs 2 --out results.json
+//   node tools/ollama-benchmark.mjs --host http://localhost:11434 --models qwen3.5:4b,<another model> --ctx 8192 --runs 2 --out results.json
 //
 // Run it on the machine that hosts Ollama (the server), because speed depends on that hardware.
 import { writeFile } from 'node:fs/promises';
@@ -14,7 +14,7 @@ const args = Object.fromEntries(
 		.filter(Boolean),
 );
 const host = (args.host ?? 'http://localhost:11434').replace(/\/$/, '');
-const models = (args.models ?? 'qwen3.5:4b,qwen3.5:9b').split(',');
+const models = (args.models ?? 'qwen3.5:4b').split(',');
 const ctx = Number(args.ctx ?? 8192);
 const runs = Number(args.runs ?? 2);
 

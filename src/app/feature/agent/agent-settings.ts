@@ -51,7 +51,9 @@ export function defaultSettings(hostname: string): AgentSettings {
 	return {
 		provider: local ? 'ollama' : 'demo',
 		host: 'http://localhost:11434',
-		strongModel: 'qwen3.5:9b',
+		// One model for now: in the tests the 4b was as good as the 9b for tool calls, faster, and it
+		// stays fully on an 8 GB graphics card. Put a bigger model here when a stronger server exists.
+		strongModel: 'qwen3.5:4b',
 		fastModel: 'qwen3.5:4b',
 		routing: 'auto',
 		thinking: false,

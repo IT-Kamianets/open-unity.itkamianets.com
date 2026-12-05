@@ -2,7 +2,8 @@ import { effect, Service, signal } from '@angular/core';
 import { readStore, writeStore } from '../storage/local-store';
 import { AgentSettings, defaultSettings } from './agent-settings';
 
-const STORAGE_KEY = 'openunity.agent';
+// The suffix drops settings saved before the 9b model was removed, which pointed at a model that no longer exists.
+const STORAGE_KEY = 'openunity.agent.v2';
 
 export interface ModelCheck {
 	model: string;

@@ -33,8 +33,8 @@ Assetra, so the same people can sign in everywhere. The config is in
   merged set (VRoom + Assetra + OpenUnity); paste it whole into _Firestore Database -> Rules_ and
   publish. Until then OpenUnity cannot read or write data.
 - **Agent**: two interchangeable `AsyncGenerator<AgentEvent>` sources, chosen in _Settings -> Agent_.
-  `feature/chat/ollama-agent.ts` streams a real model from Ollama (default `qwen3.5:9b` for code and
-  longer requests, `qwen3.5:4b` for short ones, or always one of them) and `feature/chat/mock-agent.ts`
+  `feature/chat/ollama-agent.ts` streams a real model from Ollama (default `qwen3.5:4b` for everything; a second, stronger
+  model can be set for code and longer requests) and `feature/chat/mock-agent.ts`
   is the scripted demo. A developer on `localhost` gets Ollama by default, visitors of the public site
   get the demo. It cannot touch files or the Unity Editor yet (that is for `ai-core` / `ai-unity`).
 - **Ollama access**: the browser talks to Ollama directly. `http://localhost:*` is allowed by default; for
