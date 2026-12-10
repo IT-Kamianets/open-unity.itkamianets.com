@@ -3,6 +3,7 @@ import type { Firestore } from 'firebase/firestore';
 import { AuthService } from '../auth/auth.service';
 import { FirebaseService } from '../firebase/firebase.service';
 import { createId } from '../storage/local-store';
+import { clampName } from '../vroom/vroom-sync';
 
 export interface Project {
 	id: string;
@@ -14,6 +15,8 @@ export interface Project {
 	pinned: boolean;
 	createdAt: number;
 	updatedAt: number;
+	/** The VRoom project (apartment) that is the same project; both keep one name. Empty until linked. */
+	vroomId: string;
 }
 
 export type ProjectDraft = Pick<Project, 'name' | 'description' | 'repo'>;
@@ -63,17 +66,19 @@ export class ProjectsService {
 		return this.projects().find((project) => project.id === id);
 	}
 
-	create(draft: ProjectDraft): Project {
+	/** `vroomId` is set when the project comes from VRoom; the sync links the others itself. */
+	create(draft: ProjectDraft, vroomId = ''): Project {
 		const now = Date.now();
 		const project: Project = {
 			id: createId('prj'),
 			ownerId: this._auth.user()?.id ?? '',
-			name: draft.name.trim() || 'untitled-project',
+			name: clampName(draft.name) || 'untitled-project',
 			description: draft.description.trim(),
 			repo: draft.repo.trim(),
 			pinned: false,
 			createdAt: now,
 			updatedAt: now,
+			vroomId,
 		};
 
 		this._all.update((list) => [...list, project]);
@@ -93,7 +98,7 @@ export class ProjectsService {
 
 		const next: Project = {
 			...current,
-			name: patch.name?.trim() || current.name,
+			name: (patch.name ? clampName(patch.name) : '') || current.name,
 			description: patch.description?.trim() ?? current.description,
 			repo: patch.repo?.trim() ?? current.repo,
 			updatedAt: Date.now(),
@@ -107,6 +112,20 @@ export class ProjectsService {
 				repo: next.repo,
 				updatedAt: next.updatedAt,
 			});
+		});
+	}
+
+	/** Remembers which VRoom project this one is. Not an activity of the user, so `updatedAt` stays. */
+	link(id: string, vroomId: string) {
+		const current = this.get(id);
+
+		if (!current || current.vroomId === vroomId) {
+			return;
+		}
+
+		this._replace({ ...current, vroomId });
+		this._write(async (db, { doc, updateDoc }) => {
+			await updateDoc(doc(db, PROJECTS_COLLECTION, id), { vroomId });
 		});
 	}
 
@@ -221,6 +240,7 @@ export class ProjectsService {
 								pinned: value['pinned'] === true,
 								createdAt: Number(value['createdAt'] ?? 0),
 								updatedAt: Number(value['updatedAt'] ?? 0),
+								vroomId: String(value['vroomId'] ?? ''),
 							};
 						}),
 					);
@@ -244,5 +264,6 @@ function data(project: Project) {
 		pinned: project.pinned,
 		createdAt: project.createdAt,
 		updatedAt: project.updatedAt,
+		vroomId: project.vroomId,
 	};
 }

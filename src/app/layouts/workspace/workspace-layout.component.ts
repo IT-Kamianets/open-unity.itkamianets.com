@@ -8,6 +8,7 @@ import { RemoteClientService } from '../../feature/remote/remote-client.service'
 import { RemoteHostService } from '../../feature/remote/remote-host.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { ProjectsService } from '../../feature/projects/projects.service';
+import { VRoomSyncService } from '../../feature/vroom/vroom-sync.service';
 import { LanguageSwitchComponent } from '../../feature/i18n/language-switch.component';
 import { TPipe } from '../../feature/i18n/t.pipe';
 import { SignOutDialogComponent } from '../../shared/sign-out-dialog.component';
@@ -53,6 +54,8 @@ export class WorkspaceLayoutComponent {
 	});
 
 	private readonly _projects = inject(ProjectsService);
+	/** Starts the sync of the user's projects with their VRoom projects. */
+	private readonly _vroomSync = inject(VRoomSyncService);
 
 	constructor() {
 		// The desktop app serves as a host again when the user left it on; every device follows its hosts.

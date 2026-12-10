@@ -5,6 +5,7 @@ import { AuthService } from '../auth/auth.service';
 import { FirebaseService } from '../firebase/firebase.service';
 import { readStore, writeStore } from '../storage/local-store';
 import { AgentContext, AgentEvent } from '../chat/chat.interface';
+import { projectNote } from '../vroom/vroom-sync';
 import {
 	APPROVALS,
 	EVENTS,
@@ -154,7 +155,7 @@ export class RemoteClientService {
 
 		const turnRef = await fs.addDoc(fs.collection(db, HOSTS_COLLECTION, hostId, TURNS), {
 			ownerId: user.id,
-			text: prompt,
+			text: projectNote(context.projectName, prompt),
 			conversation,
 			status: 'pending',
 			cancel: false,

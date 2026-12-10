@@ -2,6 +2,7 @@ import { Service, signal } from '@angular/core';
 import { AgentApiError, AgentClient, compactInput, describeError } from '@wawjs/ai-client';
 import { AgentContext, AgentEvent } from '../chat/chat.interface';
 import { readStore, writeStore } from '../storage/local-store';
+import { projectNote } from '../vroom/vroom-sync';
 import { AgentSettings } from './agent-settings';
 
 const SESSIONS_KEY = 'openunity.agent.sessions';
@@ -61,7 +62,7 @@ export class AgentLinkService {
 			this._sessionId = sessionId;
 
 			try {
-				for await (const event of client.sendMessage(sessionId, prompt, context.signal)) {
+				for await (const event of client.sendMessage(sessionId, projectNote(context.projectName, prompt), context.signal)) {
 					switch (event.type) {
 						case 'text':
 							yield { type: 'text', chunk: event.delta };
