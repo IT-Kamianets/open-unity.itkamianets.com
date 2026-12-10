@@ -4,10 +4,10 @@ import { AuthService } from '../auth/auth.service';
 import { FirebaseService } from '../firebase/firebase.service';
 import { MESSAGES_COLLECTION, PROJECTS_COLLECTION, ProjectsService } from '../projects/projects.service';
 import { createId } from '../storage/local-store';
+import { AgentLinkService } from '../agent/agent-link.service';
+import { RemoteClientService } from '../remote/remote-client.service';
 import { AgentSettingsService } from '../agent/agent-settings.service';
 import { AgentContext, ChatBlock, ChatMessage, ChatMode, ToolBlock } from './chat.interface';
-import { runMockAgent } from './mock-agent';
-import { runOllamaAgent } from './ollama-agent';
 
 /**
  * The conversation of the project that is open in the chat page. Messages are read from Firestore
@@ -22,6 +22,8 @@ export class ChatService {
 	private readonly _language = inject(LanguageService);
 	private readonly _translate = inject(TranslateService);
 	private readonly _agent = inject(AgentSettingsService);
+	private readonly _link = inject(AgentLinkService);
+	private readonly _remote = inject(RemoteClientService);
 	private _projectId = '';
 	private _abort: AbortController | null = null;
 
@@ -108,7 +110,10 @@ export class ChatService {
 				history,
 			};
 			const settings = this._agent.settings();
-			const events = settings.provider === 'ollama' ? runOllamaAgent(prompt, context, settings) : runMockAgent(prompt, context);
+			const events =
+				settings.mode === 'remote'
+					? this._remote.run(prompt, projectId, context, settings.hostId)
+					: this._link.run(prompt, projectId, context, settings);
 
 			for await (const event of events) {
 				switch (event.type) {
@@ -187,6 +192,10 @@ export class ChatService {
 		if (!projectId) {
 			return;
 		}
+
+		// The agent forgets the conversation too: the next message opens a fresh session.
+		this._link.forget(projectId);
+		this._remote.forget(projectId);
 
 		try {
 			const [db, { collection, getDocs, writeBatch }] = await Promise.all([

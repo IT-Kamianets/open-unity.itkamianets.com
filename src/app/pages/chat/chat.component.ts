@@ -14,7 +14,9 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@wawjs/ngx-translate';
+import { AgentLinkService } from '../../feature/agent/agent-link.service';
 import { AgentSettingsService } from '../../feature/agent/agent-settings.service';
+import { RemoteClientService } from '../../feature/remote/remote-client.service';
 import { ChatMode, ToolBlock } from '../../feature/chat/chat.interface';
 import { parseRich } from '../../feature/chat/chat-format';
 import { ChatService } from '../../feature/chat/chat.service';
@@ -35,7 +37,16 @@ export class ChatComponent implements OnDestroy {
 	private readonly _params = toSignal(inject(ActivatedRoute).paramMap);
 
 	protected readonly chat = inject(ChatService);
-	protected readonly agent = inject(AgentSettingsService);
+	protected readonly link = inject(AgentLinkService);
+	private readonly _settings = inject(AgentSettingsService);
+	private readonly _remote = inject(RemoteClientService);
+	/** The scene of the host computer, as the agent last read it (remote mode only). */
+	protected readonly scene = computed(() => {
+		const settings = this._settings.settings();
+		const host = settings.mode === 'remote' ? this._remote.hostList().find((item) => item.id === settings.hostId) : undefined;
+
+		return host?.scene ? { name: host.name, text: host.scene, at: new Date(host.sceneAt).toLocaleTimeString() } : null;
+	});
 	protected readonly draft = signal('');
 	protected readonly mode = signal<ChatMode>('edit');
 	protected readonly copied = signal('');
@@ -93,6 +104,11 @@ export class ChatComponent implements OnDestroy {
 
 	ngOnDestroy() {
 		this.chat.stop();
+	}
+
+	/** Asks the agent to read the scene again; the new text appears in the panel through Firestore. */
+	protected refreshScene() {
+		void this.chat.send('Read the current scene with unity.scene.read and list the objects.', 'plan');
 	}
 
 	protected async send() {
