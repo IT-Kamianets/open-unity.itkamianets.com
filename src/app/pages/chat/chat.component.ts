@@ -56,10 +56,10 @@ export class ChatComponent implements OnDestroy {
 		return this._projects.projects().find((project) => project.id === id);
 	});
 	protected readonly suggestions = [
-		'Explain the project structure',
-		'Fix the crash on an empty list',
-		'Add a settings page',
-		'Run the tests',
+		'Place an armchair in the room',
+		'Show the furniture in the room',
+		'Place a dining table',
+		'Remove the armchair',
 	];
 
 	protected readonly parse = parseRich;
