@@ -64,6 +64,26 @@ export class ChatComponent implements OnDestroy {
 
 	protected readonly parse = parseRich;
 
+	/** Ticks every second so the elapsed time and the "Done" badge stay current. */
+	private readonly _now = signal(Date.now());
+	private readonly _ticker = this._isBrowser ? setInterval(() => this._now.set(Date.now()), 1000) : undefined;
+
+	/** Seconds the running reply has taken so far. */
+	protected readonly elapsed = computed(() =>
+		this.chat.busy() ? Math.max(0, Math.floor((this._now() - this.chat.startedAt()) / 1000)) : 0,
+	);
+	/** What the agent is doing right now: the running tool, or just thinking. */
+	protected readonly activity = computed(() => {
+		const last = [...this.chat.messages()].reverse().find((message) => message.role === 'assistant');
+		const tool = [...(last?.blocks ?? [])].reverse().find((block) => block.kind === 'tool' && block.status === 'running');
+
+		return tool?.kind === 'tool' ? tool.tool : '';
+	});
+	/** True for a few seconds after a reply has finished, to show the "Done" badge. */
+	protected readonly justDone = computed(
+		() => !this.chat.busy() && this.chat.finishedAt() > 0 && this._now() - this.chat.finishedAt() < 5000,
+	);
+
 	constructor() {
 		let openedId = '';
 
@@ -103,6 +123,7 @@ export class ChatComponent implements OnDestroy {
 	}
 
 	ngOnDestroy() {
+		clearInterval(this._ticker);
 		this.chat.stop();
 	}
 

@@ -285,5 +285,10 @@
 	"Turn off the host",
 	"This computer is online for your devices.",
 	"Scene",
-	"Refresh the scene"
+	"Refresh the scene",
+	"Working…",
+	"Running",
+	"s",
+	"Done in",
+	"The agent did not answer for 2 minutes, so the reply was stopped."
 ]

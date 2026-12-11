@@ -9,6 +9,9 @@ import { RemoteClientService } from '../remote/remote-client.service';
 import { AgentSettingsService } from '../agent/agent-settings.service';
 import { AgentContext, ChatBlock, ChatMessage, ChatMode, ToolBlock } from './chat.interface';
 
+/** A reply that gets no event from the agent for this long is stopped automatically. */
+const IDLE_LIMIT_MS = 120_000;
+
 /**
  * The conversation of the project that is open in the chat page. Messages are read from Firestore
  * when a project opens and a finished question and answer are written back as two documents in the
@@ -26,9 +29,16 @@ export class ChatService {
 	private readonly _remote = inject(RemoteClientService);
 	private _projectId = '';
 	private _abort: AbortController | null = null;
+	private _timedOut = false;
 
 	readonly messages = signal<ChatMessage[]>([]);
 	readonly busy = signal(false);
+	/** When the running reply started (ms), 0 while idle. */
+	readonly startedAt = signal(0);
+	/** How long the last finished reply took, in seconds. */
+	readonly lastSeconds = signal(0);
+	/** The moment the last reply finished (ms), so the screen can show "Done" for a few seconds. */
+	readonly finishedAt = signal(0);
 	/** False while the saved messages of the opened project are being loaded. */
 	readonly ready = signal(false);
 
@@ -95,11 +105,23 @@ export class ChatService {
 
 		this.messages.update((list) => [...list, question, reply]);
 		this.busy.set(true);
+		this.startedAt.set(Date.now());
+		this.finishedAt.set(0);
 		this._projects.touch(projectId);
 
 		const abort = new AbortController();
 
 		this._abort = abort;
+		this._timedOut = false;
+
+		// If the agent says nothing for too long, the reply ends by itself and the chat never stays busy.
+		let lastEvent = Date.now();
+		const watchdog = setInterval(() => {
+			if (Date.now() - lastEvent > IDLE_LIMIT_MS) {
+				this._timedOut = true;
+				abort.abort();
+			}
+		}, 5000);
 
 		try {
 			const context: AgentContext = {
@@ -116,6 +138,7 @@ export class ChatService {
 					: this._link.run(prompt, projectId, context, settings);
 
 			for await (const event of events) {
+				lastEvent = Date.now();
 				switch (event.type) {
 					case 'tool-start':
 						this._patch(reply.id, (blocks) => [
@@ -163,12 +186,19 @@ export class ChatService {
 						? ({ ...block, status: 'done', lines: [this._translate.translate('Interrupted')()] } satisfies ToolBlock)
 						: block,
 				),
-				{ kind: 'text', text: `_${this._translate.translate('Interrupted by you.')()}_` },
+				{
+					kind: 'text',
+					text: `_${this._translate.translate(this._timedOut ? 'The agent did not answer for 2 minutes, so the reply was stopped.' : 'Interrupted by you.')()}_`,
+				},
 			]);
 		} finally {
 			this.messages.update((list) =>
 				list.map((message) => (message.id === reply.id ? { ...message, streaming: false } : message)),
 			);
+			clearInterval(watchdog);
+			this.lastSeconds.set(Math.max(1, Math.round((Date.now() - this.startedAt()) / 1000)));
+			this.finishedAt.set(Date.now());
+			this.startedAt.set(0);
 			this.busy.set(false);
 			this._abort = null;
 
