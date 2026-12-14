@@ -290,5 +290,13 @@
 	"Running",
 	"s",
 	"Done in",
-	"The agent did not answer for 2 minutes, so the reply was stopped."
+	"The agent did not answer for 2 minutes, so the reply was stopped.",
+	"Looking for and placing",
+	"Moving",
+	"Removing",
+	"Checking the furniture in the room",
+	"Checking the projects",
+	"Opening the project",
+	"Working in VRoom",
+	"Could not do it:"
 ]

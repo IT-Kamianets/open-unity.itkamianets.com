@@ -182,6 +182,49 @@ export class ChatComponent implements OnDestroy {
 		}
 	}
 
+	/** The actions on the VRoom apartment are shown as one short phrase instead of the raw call. */
+	protected isVroom(block: ToolBlock): boolean {
+		return block.tool.startsWith('vroom.');
+	}
+
+	/** What the agent is doing, in plain words (a translation key; the piece of furniture is added after it). */
+	protected verb(block: ToolBlock): string {
+		switch (block.tool) {
+			case 'vroom.furniture.place':
+				return 'Looking for and placing';
+			case 'vroom.furniture.move':
+				return 'Moving';
+			case 'vroom.furniture.remove':
+				return 'Removing';
+			case 'vroom.furniture.list':
+				return 'Checking the furniture in the room';
+			case 'vroom.projects.list':
+				return 'Checking the projects';
+			case 'vroom.project.open':
+				return 'Opening the project';
+			default:
+				return 'Working in VRoom';
+		}
+	}
+
+	/** The piece of furniture from the call ("стіл|table" → "стіл"), or an empty string. */
+	protected item(block: ToolBlock): string {
+		const match = /query: ([^,|)]+)/.exec(block.target);
+
+		return match ? `«${match[1].trim()}»` : '';
+	}
+
+	/** The one-line outcome of a finished VRoom action. */
+	protected outcome(block: ToolBlock): { failed: boolean; text: string } {
+		const lines = block.lines.filter((line) => line.trim());
+		const failed = lines[0] === 'Error:' || lines[0] === 'Помилка:';
+		// The furniture list is for the agent: the person only needs its first line.
+		const shown = failed ? lines.slice(1) : block.tool === 'vroom.furniture.list' ? lines.slice(0, 1) : lines;
+		const text = shown.join(' ').replace(/\s+/g, ' ').trim();
+
+		return { failed, text: text.length > 220 ? `${text.slice(0, 217)}…` : text };
+	}
+
 	protected lineKind(line: string): 'add' | 'del' | 'plain' {
 		return line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : 'plain';
 	}

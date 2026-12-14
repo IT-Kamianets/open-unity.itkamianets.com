@@ -66,7 +66,19 @@
 				} @else {
 					<div class="space-y-3 text-sm leading-7 text-[var(--c-text)]">
 						@for (block of message.blocks; track $index) {
-							@if (block.kind === 'tool') {
+							@if (block.kind === 'tool' && isVroom(block)) {
+								<div class="text-sm leading-6">
+									<p class="flex items-baseline gap-2 text-[var(--c-text-strong)]">
+										<span [class]="block.status === 'running' ? 'animate-pulse text-[var(--c-primary)]' : 'text-[var(--c-success)]'" aria-hidden="true">●</span>
+										<span>{{ verb(block) | t }} <span class="font-semibold">{{ item(block) }}</span>{{ block.status === 'running' ? '…' : '' }}</span>
+									</p>
+									@if (block.status === 'done' && outcome(block); as result) {
+										<p class="pl-5" [class]="result.failed ? 'text-[var(--c-danger,#c0392b)]' : 'text-[var(--c-text-muted)]'">
+											{{ result.failed ? ('Could not do it:' | t) + ' ' : '' }}{{ result.text }}
+										</p>
+									}
+								</div>
+							} @else if (block.kind === 'tool') {
 								<div class="font-mono text-[13px] leading-6">
 									<p class="flex items-baseline gap-2 text-[var(--c-text-strong)]">
 										<span
