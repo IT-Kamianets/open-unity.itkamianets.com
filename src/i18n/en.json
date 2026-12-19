@@ -301,5 +301,11 @@
 	"Checking the projects",
 	"Opening the project",
 	"Working in VRoom",
-	"Could not do it:"
+	"Could not do it:",
+	"Voice input",
+	"Stop voice input",
+	"Listening…",
+	"The microphone is blocked. Allow it in the address bar.",
+	"Voice input needs an internet connection and does not work in the desktop app.",
+	"Voice input did not work. Try again."
 ]

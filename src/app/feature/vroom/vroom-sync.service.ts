@@ -24,6 +24,8 @@ export class VRoomSyncService {
 	private _stop: Unsubscribe | null = null;
 	private _followed = '';
 	private _busy = false;
+	/** True when VRoom's list last came from the server (not from the cache) and exists: only then may a project be deleted. */
+	private _trusted = false;
 
 	constructor() {
 		effect(() => {
@@ -106,7 +108,11 @@ export class VRoomSyncService {
 
 			this._stop = fs.onSnapshot(
 				fs.doc(db, 'users', userId, 'progress', 'projects'),
-				(snapshot) => this._items.set(readItems(snapshot.data())),
+				(snapshot) => {
+					// A list from the cache, or one that does not exist yet, must never delete a project.
+					this._trusted = snapshot.exists() && !snapshot.metadata.fromCache;
+					this._items.set(readItems(snapshot.data()));
+				},
 				// Not allowed or offline: OpenUnity simply keeps its own projects.
 				() => this._items.set(null),
 			);
@@ -126,8 +132,10 @@ export class VRoomSyncService {
 		const seenKey = `${SEEN_KEY}.${userId}`;
 		const seen = readStore<Record<string, string>>(seenKey, {});
 		const plan = planSync(items, projects, seen, () => crypto.randomUUID().replaceAll('-', ''), () => new Date().toISOString());
+		// Deleted in VRoom: only for a list that came from the server, and never everything at once (that is more likely a broken list).
+		const deletions = this._trusted && !(plan.deleteOpen.length > 1 && plan.deleteOpen.length >= projects.length) ? plan.deleteOpen : [];
 		const changes =
-			plan.link.length + plan.createOpen.length + plan.createVRoom.length + plan.renameOpen.length + plan.renameVRoom.length;
+			plan.link.length + plan.createOpen.length + plan.createVRoom.length + plan.renameOpen.length + plan.renameVRoom.length + deletions.length;
 
 		if (changes === 0) {
 			if (JSON.stringify(plan.seen) !== JSON.stringify(pick(seen, Object.keys(plan.seen)))) {
@@ -162,6 +170,10 @@ export class VRoomSyncService {
 
 			for (const item of plan.createOpen) {
 				this._projects.create({ name: item.name, description: '', repo: '' }, item.id);
+			}
+
+			for (const projectId of deletions) {
+				this._projects.remove(projectId);
 			}
 
 			writeStore(seenKey, { ...seen, ...plan.seen });

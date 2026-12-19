@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { TranslateService } from '@wawjs/ngx-translate';
+import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { AgentLinkService } from '../../feature/agent/agent-link.service';
 import { AgentSettingsService } from '../../feature/agent/agent-settings.service';
 import { RemoteClientService } from '../../feature/remote/remote-client.service';
@@ -22,6 +22,7 @@ import { parseRich } from '../../feature/chat/chat-format';
 import { ChatService } from '../../feature/chat/chat.service';
 import { ProjectsService } from '../../feature/projects/projects.service';
 import { TPipe } from '../../feature/i18n/t.pipe';
+import { VoiceInput, VoiceProblem } from '../../feature/chat/voice-input';
 
 @Component({
 	imports: [RouterLink, TPipe],
@@ -48,6 +49,13 @@ export class ChatComponent implements OnDestroy {
 		return host?.scene ? { name: host.name, text: host.scene, at: new Date(host.sceneAt).toLocaleTimeString() } : null;
 	});
 	protected readonly draft = signal('');
+	private readonly _language = inject(LanguageService);
+	private readonly _voice = new VoiceInput();
+	/** Dictation: true while the microphone listens. */
+	protected readonly listening = signal(false);
+	/** Why the last dictation could not be used; empty when all is fine. */
+	protected readonly voiceProblem = signal<VoiceProblem | ''>('');
+	protected readonly voiceSupported = this._isBrowser && VoiceInput.supported;
 	protected readonly mode = signal<ChatMode>('edit');
 	protected readonly copied = signal('');
 	protected readonly project = computed(() => {
@@ -140,6 +148,7 @@ export class ChatComponent implements OnDestroy {
 
 	ngOnDestroy() {
 		clearInterval(this._ticker);
+		this._voice.stop();
 		this.chat.stop();
 	}
 
@@ -155,6 +164,7 @@ export class ChatComponent implements OnDestroy {
 			return;
 		}
 
+		this._voice.stop();
 		this.draft.set('');
 		this._resize();
 		await this.chat.send(text, this.mode());
@@ -174,6 +184,33 @@ export class ChatComponent implements OnDestroy {
 		this.draft.set(this._translate.translate(text)());
 		this._input()?.nativeElement.focus();
 		setTimeout(() => this._resize());
+	}
+
+	/** The microphone button: speaks into the message box; what was typed before stays and the words are added after it. */
+	protected toggleVoice() {
+		if (this.listening()) {
+			this._voice.stop();
+
+			return;
+		}
+
+		const typed = this.draft().trimEnd();
+		const prefix = typed ? ` ` : '';
+
+		this.voiceProblem.set('');
+		this.listening.set(true);
+		this._voice.start(
+			this._language.language(),
+			(spoken) => {
+				this.draft.set(prefix + spoken);
+				this._resize();
+			},
+			(problem) => {
+				this.listening.set(false);
+				this.voiceProblem.set(problem ?? '');
+				this._input()?.nativeElement.focus();
+			},
+		);
 	}
 
 	protected onInput(event: Event) {

@@ -5,8 +5,8 @@
  * and a rename on either side reaches the other. Both sides are of the same user (the same uid): the Firestore rules
  * let only that user read or write the list.
  *
- * Deleting is not mirrored: a project that is gone on one side stays on the other until it is deleted there too, so
- * a failed load can never delete someone's chat or apartment.
+ * Deleting in VRoom is mirrored: an OpenUnity project whose VRoom project was in the list before and is not any more is deleted,
+ * but only when the list really came from the server (a failed or cached load never deletes anything).
  *
  * This file has no framework imports so that it can be tested with plain Node.
  */
@@ -37,6 +37,8 @@ export interface SyncPlan {
 	createVRoom: { projectId: string; item: VRoomItem }[];
 	renameOpen: { projectId: string; name: string }[];
 	renameVRoom: { vroomId: string; name: string }[];
+	/** OpenUnity projects whose VRoom project was deleted in VRoom: they go too. */
+	deleteOpen: string[];
 	/** The name both sides agree on for every linked VRoom project; kept to tell which side renamed. */
 	seen: Record<string, string>;
 }
@@ -58,7 +60,7 @@ export function planSync(
 	newId: () => string,
 	now: () => string,
 ): SyncPlan {
-	const plan: SyncPlan = { link: [], createOpen: [], createVRoom: [], renameOpen: [], renameVRoom: [], seen: {} };
+	const plan: SyncPlan = { link: [], createOpen: [], createVRoom: [], renameOpen: [], renameVRoom: [], deleteOpen: [], seen: {} };
 	const byId = new Map(items.map((item) => [item.id, item]));
 	const used = new Set<string>();
 
@@ -98,7 +100,11 @@ export function planSync(
 		}
 
 		if (project.vroomId) {
-			// Its VRoom project is gone; the OpenUnity project stays as it is.
+			// Its VRoom project is gone. If VRoom's list had it before, it was deleted in VRoom: it goes here too.
+			if (seen[project.vroomId] !== undefined) {
+				plan.deleteOpen.push(project.id);
+			}
+
 			continue;
 		}
 

@@ -50,9 +50,16 @@ test('nothing changes when both sides agree (no loop)', () => {
 	assert.equal(plan.renameOpen.length + plan.renameVRoom.length + plan.createOpen.length + plan.createVRoom.length + plan.link.length, 0);
 });
 
-test('a project that is gone in VRoom is left alone in OpenUnity', () => {
+test('a project that VRoom never had is left alone in OpenUnity', () => {
 	const plan = planSync([], [{ id: 'p1', name: 'A', vroomId: 'gone' }], {}, ids(), now);
 
+	assert.equal(plan.createVRoom.length + plan.createOpen.length + plan.deleteOpen.length, 0);
+});
+
+test('a project deleted in VRoom is deleted in OpenUnity too', () => {
+	const plan = planSync([item('v2', 'B')], [{ id: 'p1', name: 'A', vroomId: 'v1' }, { id: 'p2', name: 'B', vroomId: 'v2' }], { v1: 'A', v2: 'B' }, ids(), now);
+
+	assert.deepEqual(plan.deleteOpen, ['p1']);
 	assert.equal(plan.createVRoom.length + plan.createOpen.length, 0);
 });
 

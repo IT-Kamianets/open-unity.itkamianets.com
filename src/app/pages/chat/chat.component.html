@@ -319,6 +319,26 @@
 						{{ (mode() === 'plan' ? 'Plan mode' : 'Edit mode') | t }}
 					</button>
 
+					<div class="flex items-center gap-2">
+					@if (voiceSupported) {
+						<button
+							class="theme-interactive theme-focus inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--c-border)]"
+							[class]="
+								listening()
+									? 'bg-red-500/15 text-red-500'
+									: 'text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]'
+							"
+							[attr.aria-label]="(listening() ? 'Stop voice input' : 'Voice input') | t"
+							[attr.title]="(listening() ? 'Stop voice input' : 'Voice input') | t"
+							[attr.aria-pressed]="listening()"
+							(click)="toggleVoice()"
+							type="button"
+						>
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{
+								listening() ? 'stop_circle' : 'mic'
+							}}</span>
+						</button>
+					}
 					@if (chat.busy()) {
 						<button
 							class="theme-interactive theme-focus inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--c-bg-tertiary)] px-4 text-sm font-semibold text-[var(--c-text-strong)]"
@@ -339,8 +359,23 @@
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_upward</span>
 						</button>
 					}
+					</div>
 				</div>
 			</div>
+			@if (listening()) {
+				<p class="mt-2 text-center text-xs text-red-500">{{ 'Listening…' | t }}</p>
+			} @else if (voiceProblem()) {
+				<p class="mt-2 text-center text-xs text-red-500" role="alert">
+					{{
+						(voiceProblem() === 'denied'
+							? 'The microphone is blocked. Allow it in the address bar.'
+							: voiceProblem() === 'network'
+								? 'Voice input needs an internet connection and does not work in the desktop app.'
+								: 'Voice input did not work. Try again.'
+						) | t
+					}}
+				</p>
+			}
 			<p class="mt-2 text-center text-xs text-[var(--c-text-muted)]">
 					{{ 'Enter to send · Shift+Enter for a new line · Esc to interrupt' | t }}
 			</p>
