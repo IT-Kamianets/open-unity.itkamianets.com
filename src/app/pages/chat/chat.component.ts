@@ -79,6 +79,22 @@ export class ChatComponent implements OnDestroy {
 
 		return tool?.kind === 'tool' ? tool.tool : '';
 	});
+	/** The last reply of the agent ends with a question: the person can answer with the Yes / No buttons instead of typing. */
+	protected readonly asking = computed(() => {
+		if (this.chat.busy()) {
+			return false;
+		}
+
+		const last = this.chat.messages().at(-1);
+
+		if (!last || last.role !== 'assistant' || last.streaming) {
+			return false;
+		}
+
+		const block = [...last.blocks].reverse().find((item) => item.kind === 'text');
+
+		return block?.kind === 'text' && /[?？]\s*[*_`»"”)]*\s*$/.test(block.text.trim());
+	});
 	/** True for a few seconds after a reply has finished, to show the "Done" badge. */
 	protected readonly justDone = computed(
 		() => !this.chat.busy() && this.chat.finishedAt() > 0 && this._now() - this.chat.finishedAt() < 5000,
@@ -143,6 +159,15 @@ export class ChatComponent implements OnDestroy {
 		this._resize();
 		await this.chat.send(text, this.mode());
 		this._input()?.nativeElement.focus();
+	}
+
+	/** The Yes / No buttons under a question of the agent: the answer is sent as a normal message, in the language of the site. */
+	protected async answer(yes: boolean) {
+		if (this.chat.busy()) {
+			return;
+		}
+
+		await this.chat.send(this._translate.translate(yes ? 'Yes' : 'No')(), this.mode());
 	}
 
 	protected useSuggestion(text: string) {
@@ -220,7 +245,13 @@ export class ChatComponent implements OnDestroy {
 		const failed = lines[0] === 'Error:' || lines[0] === 'Помилка:';
 		// The furniture list is for the agent: the person only needs its first line.
 		const shown = failed ? lines.slice(1) : block.tool === 'vroom.furniture.list' ? lines.slice(0, 1) : lines;
-		const text = shown.join(' ').replace(/\s+/g, ' ').trim();
+		// The instructions for the agent ("NOTHING WAS PLACED. … Запитайте користувача …") are not for the person.
+		const text = shown
+			.join(' ')
+			.replace(/^NOTHING WAS (PLACED|MOVED)\.\s*/, '')
+			.replace(/\s*Запитайте користувача.*$/, '')
+			.replace(/\s+/g, ' ')
+			.trim();
 
 		return { failed, text: text.length > 220 ? `${text.slice(0, 217)}…` : text };
 	}

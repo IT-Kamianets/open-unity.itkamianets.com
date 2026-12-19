@@ -4,7 +4,7 @@ import { AuthService } from '../auth/auth.service';
 import { FirebaseService } from '../firebase/firebase.service';
 import { ProjectsService } from '../projects/projects.service';
 import { readStore, writeStore } from '../storage/local-store';
-import { applyToVRoomList, planSync, VRoomItem } from './vroom-sync';
+import { applyToVRoomList, clampName, planSync, VRoomItem } from './vroom-sync';
 
 const SEEN_KEY = 'openunity.vroom.seen';
 
@@ -33,7 +33,7 @@ export class VRoomSyncService {
 		});
 
 		effect(() => {
-			const items = this._items();
+			const items = this._items()?.filter((item) => !this._forgotten.has(item.id)) ?? null;
 			const projects = this._projects.projects();
 			const loaded = this._projects.loaded();
 
@@ -41,6 +41,46 @@ export class VRoomSyncService {
 				untracked(() => void this._reconcile(items, projects));
 			}
 		});
+	}
+
+	/** VRoom projects the person has just deleted here: the sync must not bring them back while VRoom's list still holds them. */
+	private readonly _forgotten = new Set<string>();
+
+	/**
+	 * A project deleted in the chat is deleted in VRoom's list too, otherwise the sync would create it again at once.
+	 * Call it before the project itself is removed; only the person's own list is changed.
+	 */
+	async forget(project: { name: string; vroomId: string }): Promise<void> {
+		const userId = this._auth.user()?.id ?? '';
+		const items = this._items() ?? [];
+		const linked = new Set(this._projects.projects().map((item) => item.vroomId).filter(Boolean));
+		const name = clampName(project.name).toLowerCase();
+		const target = project.vroomId
+			? items.find((item) => item.id === project.vroomId)
+			: items.find((item) => !linked.has(item.id) && clampName(item.name).toLowerCase() === name);
+
+		if (!userId || !target) {
+			return;
+		}
+
+		this._forgotten.add(target.id);
+
+		try {
+			const [db, fs] = await Promise.all([this._firebase.db(), import('firebase/firestore')]);
+			const ref = fs.doc(db, 'users', userId, 'progress', 'projects');
+
+			await fs.runTransaction(db, async (transaction) => {
+				const current = readItems((await transaction.get(ref)).data());
+
+				transaction.set(ref, {
+					value: { items: current.filter((item) => item.id !== target.id) },
+					updatedAt: new Date().toISOString(),
+				});
+			});
+		} catch {
+			// Offline or not allowed: the project comes back with the next sync, nothing is lost.
+			this._forgotten.delete(target.id);
+		}
 	}
 
 	private async _follow(userId: string) {

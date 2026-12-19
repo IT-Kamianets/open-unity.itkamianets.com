@@ -196,6 +196,24 @@
 					</div>
 				}
 			}
+				@if (asking()) {
+					<div class="flex flex-wrap items-center gap-2 pl-5" role="group" [attr.aria-label]="'Answer the question' | t">
+						<button
+							class="theme-interactive theme-focus min-h-10 rounded-full bg-[var(--c-primary)] px-6 text-sm font-semibold text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)]"
+							(click)="answer(true)"
+							type="button"
+						>
+							{{ 'Yes' | t }}
+						</button>
+						<button
+							class="theme-interactive theme-focus min-h-10 rounded-full border border-[var(--c-border)] px-6 text-sm font-semibold text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]"
+							(click)="answer(false)"
+							type="button"
+						>
+							{{ 'No' | t }}
+						</button>
+					</div>
+				}
 		</div>
 	</div>
 

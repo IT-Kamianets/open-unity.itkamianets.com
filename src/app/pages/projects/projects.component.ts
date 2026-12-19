@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@wawjs/ngx-translate';
 import { TPipe } from '../../feature/i18n/t.pipe';
 import { Project, ProjectsService } from '../../feature/projects/projects.service';
+import { VRoomSyncService } from '../../feature/vroom/vroom-sync.service';
 
 interface Section {
 	/** Source text of the heading, or empty when there is only one list. */
@@ -17,6 +18,7 @@ interface Section {
 export class ProjectsComponent {
 	private readonly _router = inject(Router);
 	private readonly _projects = inject(ProjectsService);
+	private readonly _vroom = inject(VRoomSyncService);
 	private readonly _translate = inject(TranslateService);
 
 	protected readonly query = signal('');
@@ -113,6 +115,8 @@ export class ProjectsComponent {
 	}
 
 	protected remove(project: Project) {
+		// VRoom's list first (the id is noted at once): otherwise the sync would bring the project back.
+		void this._vroom.forget(project);
 		this._projects.remove(project.id);
 		this.confirmDelete.set('');
 	}
